@@ -8,6 +8,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/taumatix/natsmqtt5"
 	"github.com/taumatix/natsmqtt5/packet"
 )
 
@@ -38,6 +39,9 @@ import (
 //	  the Server MAY wait for the Client to reconnect and retransmit the message
 //	  to that Client."
 //
+// The two outcomes are those of SharedQoS2 pinned off; the last test is the
+// defaults'.
+//
 // They wait out JetStream's real AckWait, so they are gated:
 // NATSMQTT5_SLOW_TESTS=1.
 
@@ -49,12 +53,19 @@ const killedAckWait = 30 * time.Second
 // is not handed back to the group after the AckWait). keepalive is off on the raw clients, which send no pings.
 func killedSharedMember(t *testing.T) (survivor string, sent *packet.Publish, other *rawClient, natsURL string) {
 	t.Helper()
+	return killedSharedMemberWith(t, []string{"-shared-qos2=false"}, sharedQoS2Off)
+}
+
+// killedSharedMemberWith is killedSharedMember for the given extra flags of the
+// binary and options of the survivor.
+func killedSharedMemberWith(t *testing.T, flags []string, opts ...func(*natsmqtt5.Options)) (survivor string, sent *packet.Publish, other *rawClient, natsURL string) {
+	t.Helper()
 	if os.Getenv("NATSMQTT5_SLOW_TESTS") == "" {
 		t.Skip("waits out the 30 s AckWait of the broker binary; set NATSMQTT5_SLOW_TESTS=1")
 	}
 	natsURL = startNATS(t)
-	child := startBrokerBinary(t, natsURL, "-persistent-sessions", "-shared-qos2=false", "-session-checkpoint-interval", killedBrokerCheckpoint)
-	survivor = startBroker(t, natsURL, persistentWithQueue, sharedQoS2Off)
+	child := startBrokerBinary(t, natsURL, append([]string{"-persistent-sessions", "-session-checkpoint-interval", killedBrokerCheckpoint}, flags...)...)
+	survivor = startBroker(t, natsURL, append([]func(*natsmqtt5.Options){persistentWithQueue}, opts...)...)
 
 	victim := dialRaw(t, child.addr)
 	victim.connect(noKeepAlive(rawConnect("killed-member", 300)))
@@ -120,6 +131,21 @@ func TestAKilledBrokersHeldSharedMessageRestoredLateIsSeenTwiceNotThrice(t *test
 	_, ok := back.read().(*packet.Pingresp)
 	require.True(t, ok, "the late PUBACK of the restored copy is accepted")
 	other.expectNoPublishFor(3 * time.Second)
+	back.expectNoPublishFor(time.Second)
+}
+
+// With the defaults (SharedQoS2 on since v1.3.0) the window above is closed: the
+// survivors hold the dead broker's QoS 1 message too, so a client away past the
+// AckWait, and past the survivor's release of its session, is the only one sent
+// it.
+func TestWithTheDefaultsAKilledBrokersHeldSharedMessageStaysTheClientsPastTheAckWait(t *testing.T) {
+	t.Parallel()
+	survivor, sent, other, _ := killedSharedMemberWith(t, nil)
+
+	other.expectNoPublishFor(killedAckWait + 20*time.Second)
+	back, again := restoreKilledMember(t, survivor, sent)
+	back.send(&packet.Puback{Ack: packet.Ack{PacketID: again.PacketID}})
+	other.expectNoPublishFor(2 * time.Second)
 	back.expectNoPublishFor(time.Second)
 }
 

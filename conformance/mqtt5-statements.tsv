@@ -187,7 +187,7 @@ MQTT-3.15.2-1	3.15.2.1 Authenticate Reason Code	CS	TESTED	met		TestEnhancedAuth_
 MQTT-3.15.2-2	3.15.2.2.4 Reason String	CS	TESTED	met		TestEnhancedAuth_MQTT_4_12_0_2_and_5_ExchangeEndsInAConnackNamingTheMethod
 MQTT-3.15.2-3	3.15.2.2.5 User Property	CS	TESTED	met		TestEnhancedAuth_MQTT_4_12_0_2_and_5_ExchangeEndsInAConnackNamingTheMethod
 MQTT-4.1.0-1	4.1.1 Storing Session State	CS	TESTED	met		TestConformance_MQTT_4_1_0_1_SessionStateSurvivesWhileConnected TestConformance_MQTT_4_2_1_TCPCarriesAnOrderedLosslessStream
-MQTT-4.1.0-2	4.1.1 Storing Session State	S	TESTED	met		TestConformance_MQTT_4_1_0_2_AnExpiredSharedMemberStopsReceivingItsShare TestConformance_MQTT_4_1_0_2_SessionStateIsDiscardedWhenTheExpiryIntervalPasses TestAnExpiredSharedMemberComesBackWithoutASession
+MQTT-4.1.0-2	4.1.1 Storing Session State	S	TESTED	met		TestConformance_MQTT_4_1_0_2_AnExpiredSharedMemberStopsReceivingItsShare TestConformance_MQTT_4_1_0_2_SessionStateIsDiscardedWhenTheExpiryIntervalPasses TestAnExpiredSharedMemberComesBackWithoutASession TestAKilledBrokersSessionEndsWhenItsIntervalHasPassed_MQTT_4_1_0_2 TestAKilledBrokersSessionWithNoExpiryIsNotPresent_MQTT_4_1_0_2
 MQTT-4.2.0-1	§4.2.0 (label appears only in Appendix B)	CS	TESTED	met		TestConformance_MQTT_4_1_0_1_SessionStateSurvivesWhileConnected TestConformance_MQTT_4_2_1_TCPCarriesAnOrderedLosslessStream
 MQTT-4.2-1	4.2 Network Connections	CS	TESTED	met		TestConformance_MQTT_4_2_1_TCPCarriesAnOrderedLosslessStream
 MQTT-4.3.1-1	4.3.1 QoS 0: At most once delivery	CS	TESTED	met		TestConformance_MQTT_4_3_1_1_QoS0DeliveryHasDupZero
