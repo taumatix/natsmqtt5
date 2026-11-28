@@ -13,7 +13,7 @@ each needs a particular failure (a broker killed at one instant, a payload near 
 names it. Entries are checked against the code each time the review is re-run (last: 2026-11-26; the Receive Maximum entry, which §4.13.1-1 made a MUST, was done in v0.11.3).
 Every entry opens with a **Blocked by:** line saying what stops it: *nothing* (a pass can take it), *a decision*,
 *a release*, *a major version*, *a cross-broker design*, or *real deployments* (evidence only a user's workload gives).
-The whole file was audited against `main` on 2026-11-26 (Tier 2 closed 2026-11-25, #264-#268; the v1.3.0 defaults, #270, left the entries under Operations).
+Tier 3 was closed on 2026-11-28. The whole file was audited against `main` on 2026-11-26 (Tier 2 closed 2026-11-25, #264-#268; the v1.3.0 defaults, #270, left the entries under Operations).
 
 # Tier 1: MUST statements a conforming client hits in normal use
 
@@ -35,67 +35,8 @@ current adoption allows it. Each has a pin (`PinSharedQoS2`, `PinQueuePlainPubli
 
 # Tier 3: SHOULD statements
 
-## A held shared message: the killed-broker window and the packet identifier
-
-**Blocked by:** the Receive Maximum slot is held by [MQTT-3.3.4-9], which no change releases earlier.
-
-**Decided (2026-11-01):** no per-group `SharedHoldLimit`. Measured over a three-server cluster with R3 streams
-(`TestClusterAMessageHeldPastTheSharedHoldLimitGoesToAMemberOnAnotherServer`: a member on one server holds a message,
-a member on another gets it handed back after the limit, the late PUBACK is accepted, nothing arrives twice), the one
-limit behaves the same as on one server, and no deployment has asked for a different value per group. Revisit if one does.
-
-`SharedHoldLimit` is off by default and applies to every group alike; a per-group value (which
-would be an `Options` map or a callback) is a possible follow-up, with no known need yet. A
-message it hands back is withdrawn from the slow member (no resend on reconnect, a late PUBACK
-ignored), but the member's Receive Maximum slot stays taken until that PUBACK or a reconnect:
-the client still counts the message against its own Receive Maximum, so freeing the slot earlier
-would let the broker exceed it [MQTT-3.3.4-9].
-
-The killed-broker window is pinned (`shared_killed_test.go`, `NATSMQTT5_SLOW_TESTS=1`): the
-message is seen twice at worst, never lost.
-
-## A shared subscription's membership: the edges left
-
-**Blocked by:** nothing buildable. The last-leaver race is closed between brokers of this release (2026-11-01, below); what
-is left is a documented limit (README, Known limits): JetStream has no conditional consumer delete, so a broker of an
-earlier release, which takes no lock, keeps the old window. A NATS release with a delete that checks the consumer is
-unchanged would lift it for every broker; until then, upgrading the fleet does. The killed-broker edge waits on the
-session store's own reclaim and needs nothing built.
-
-A shared subscription ends when its last session does (`sharedmembers.go`). What remains:
-
-- A killed broker's session still holds its group until the session store reclaims the record
-  (`MaxSessionExpiry` after the broker's last write, and only if the broker does not answer), at
-  which point a surviving broker sweeps the entry. A record that a broker still serves
-  (`Attached`) and that does not list the group is not swept, because a SUBSCRIBE writes the entry
-  before the record; a released one that does not list it is.
-- **Done (2026-11-01):** the race of a last leaver and a joiner is closed by a lock. JetStream has no conditional consumer
-  delete, so a join (`joinGroup`) and the last leave's recheck-then-delete (`endGroup`) take a per-group lock, a create-only
-  key `lock.<hash>` in the `<StreamPrefix>_share_members` bucket (taken over by compare-and-set after `shareLockStale`, 10 s,
-  if its holder was killed). The leaver rechecks the members under the lock, so it finds a joiner's entry and keeps the
-  consumer; a joiner arriving while the leaver deletes waits for the delete and then makes a consumer that begins before
-  its SUBACK. Tested with the leaver held at both points, embedded and on a three-server cluster in containers
-  (`shared_race_test.go`, `TestClusterALastLeaverDoesNotDeleteTheBacklogOfAJoinerOnAnotherBroker_MQTT_5_0_4_8_2`); both
-  fail without the lock. **Limit, not buildable:** the lock binds only brokers that take it. An earlier release's broker
-  deletes unconditionally, so in a mixed fleet its leave can still take a joiner's backlog (a message published after the
-  joiner's SUBACK and before the delete is lost to that group). The consumer cannot be fenced from the server side: a
-  delete cannot name a revision or a consumer-info version, and an update cannot stand in for a delete. Lifted by upgrading
-  every broker, or by NATS offering a delete conditional on the consumer being unchanged (none up to nats-server 2.15.2).
-
-## A message's wait is counted from this broker's receipt, and in whole seconds
-
-**Done (opt-in):** `Options.PublisherClockExpiry` (`-publisher-clock-expiry`, off by default) makes the publishing
-broker stamp `Mqtt5-Published-At` (nanoseconds) on a PUBLISH that carries a Message Expiry Interval, and a receiving
-broker counts a live copy's wait from it (`arrivedAt`, `expiry.go`). A stamp later than the receiver's clock counts as
-no wait, so a clock running ahead cannot shorten the interval; a stored copy still counts from the JetStream timestamp.
-The trust caveat is on the option and in the README: a publisher's clock behind the receiver's, or a forged stamp from
-anything that can publish on the subjects, makes a message expire early. Tested over real sockets and real NATS
-(`publisher_clock_expiry_test.go`).
-
-**Left:** the case the option exists for, a slow inter-broker leg, is tested with the stamp set directly and not with a
-delayed NATS leg: the embedded server cannot delay a message, and the three-server harness (`natscluster_test.go`)
-could with `Freeze`/`Thaw` on the server between the brokers. The interval stays whole seconds on the wire, so an
-interval of 0 still survives a fraction of a second. Neither limits a deployment that has asked.
+Nothing open (closed 2026-11-28). What could be built is built; what could not is a limit of the specification or of
+NATS and is in the README, "Known limits". The records are below, under "Implemented, with what each left behind".
 
 # Tier 4: features MQTT 5 defines that the broker does not offer
 
@@ -108,6 +49,60 @@ worse on the skewed mix (256: 26%).
 
 - [ ] CPU of the encode (aliasing encodes twice on a miss), and clients in the field that mishandle aliases, which only a
   trial tells; v1.0.0 users who see one pin `PinOutboundTopicAliases: Ptr(false)`.
+
+# Implemented, with what each left behind
+
+## A killed broker's sessions end on their own interval
+
+**Done (2026-11-28):** the Tier 3 membership entry said a killed broker's session holding its shared group until the
+store's reclaim (`MaxSessionExpiry`, an hour) "needs nothing built". It was a MUST window [MQTT-4.1.0-2]: an `Attached`
+record was resumable whatever its interval, so a client that asked for 0 got Session Present 1. The claim now records
+the CONNECT's interval (`ExpiryKnown`), a claim of a dead broker's interval-0 session starts a new one, and each broker
+releases the records of an owner silent for 30 s (`sessionorphan.go`), marked `Orphaned` so their shared messages stay
+held until the interval passes (`killed_expiry_test.go`; a cut-off broker over three servers in
+`killed_expiry_cluster_test.go`). **Left:** see "Releasing a dead broker's sessions" under Operations.
+
+## A held shared message: the killed-broker window and the packet identifier
+
+**Done.** With the defaults (`SharedQoS2` on, persistent sessions) the survivors hold a killed broker's QoS 1 and 2
+messages for the client past the AckWait
+(`TestWithTheDefaultsAKilledBrokersHeldSharedMessageStaysTheClientsPastTheAckWait`, `NATSMQTT5_SLOW_TESTS=1`, in CI).
+With `SharedQoS2` pinned off the message can be seen twice, never lost; that and the Receive Maximum slot a handed-back
+message keeps [MQTT-3.3.4-9] are in the README's Known limits.
+
+**Decided (2026-11-01):** no per-group `SharedHoldLimit`: measured over a three-server cluster
+(`TestClusterAMessageHeldPastTheSharedHoldLimitGoesToAMemberOnAnotherServer`) the one limit behaves as on one server,
+and no deployment has asked for a value per group. Revisit if one does.
+
+## A message's wait is counted from this broker's receipt, and in whole seconds
+
+**Done (opt-in):** `Options.PublisherClockExpiry` (`-publisher-clock-expiry`, off by default) makes the publishing
+broker stamp `Mqtt5-Published-At` (nanoseconds) on a PUBLISH that carries a Message Expiry Interval, and a receiving
+broker counts a live copy's wait from it (`arrivedAt`, `expiry.go`). A stamp later than the receiver's clock counts as
+no wait, so a clock running ahead cannot shorten the interval; a stored copy still counts from the JetStream timestamp.
+The trust caveat is on the option and in the README. Tested with a delayed NATS leg
+(`publisher_clock_expiry_test.go`) and, since 2026-11-28, with the delay on the route between two cluster servers
+(`TestClusterPublisherClockExpiryCountsTheTimeOnASlowRoute_MQTT_3_3_2_6`). Whole seconds are the wire's, in the
+README's Known limits.
+
+## A shared subscription's membership: the edges left
+
+**Done.** A shared subscription ends when its last session does (`sharedmembers.go`), a killed broker's included, now
+that its sessions end on their interval (above). A record that a broker still serves (`Attached`) and that does not list
+the group is not swept, because a SUBSCRIBE writes the entry before the record; a released one that does not list it is.
+
+- **Done (2026-11-01):** the race of a last leaver and a joiner is closed by a lock. JetStream has no conditional consumer
+  delete, so a join (`joinGroup`) and the last leave's recheck-then-delete (`endGroup`) take a per-group lock, a create-only
+  key `lock.<hash>` in the `<StreamPrefix>_share_members` bucket (taken over by compare-and-set after `shareLockStale`, 10 s,
+  if its holder was killed). The leaver rechecks the members under the lock, so it finds a joiner's entry and keeps the
+  consumer; a joiner arriving while the leaver deletes waits for the delete and then makes a consumer that begins before
+  its SUBACK. Tested with the leaver held at both points, embedded and on a three-server cluster in containers
+  (`shared_race_test.go`, `TestClusterALastLeaverDoesNotDeleteTheBacklogOfAJoinerOnAnotherBroker_MQTT_5_0_4_8_2`); both
+  fail without the lock. **Limit, not buildable:** the lock binds only brokers that take it. An earlier release's broker
+  deletes unconditionally, so in a mixed fleet its leave can still take a joiner's backlog (a message published after the
+  joiner's SUBACK and before the delete is lost to that group). The consumer cannot be fenced from the server side: a
+  delete cannot name a revision or a consumer-info version, and an update cannot stand in for a delete. Lifted by upgrading
+  every broker, or by NATS offering a delete conditional on the consumer being unchanged (none up to nats-server 2.15.2).
 
 ## QoS 2 on shared subscriptions
 
@@ -216,8 +211,6 @@ keep an explicit opt-out (an `Options` field and a flag, since `false` is the ze
 names the SUBACK change, and document it in the README. The SUBACK test moves from QoS 1 to the
 requested QoS ([MQTT-3.8.4-7]); with the switch off a QoS 2 request is still
 granted QoS 1.
-
-# Implemented, with what each left behind
 
 ## The replay cursor: what falls back to the time rewind, and what waits for a resume
 
@@ -396,6 +389,20 @@ MIGRATION.md). What that left, in the order it limits a deployment:
    shared QoS 1 message held for a dead session stays held until `SharedHoldLimit` (the AckWait-then-hand-back of v1.2 is
    `PinSharedQoS2: Ptr(false)`). Whether the default limit suits an operator whose members are often away is for
    real deployments to say.
+
+## Releasing a dead broker's sessions: what is not measured or covered
+
+**Blocked by:** nothing, but none limits a deployment that has said so.
+
+1. Each broker lists every session record once, 10 s after it starts, to find those attached elsewhere; after that it
+   follows the bucket's watcher. The cost of that listing per record count is not measured.
+2. The 10 s check and the 30 s of silence are constants. A deployment whose NATS outages cut one broker off for longer
+   than 30 s will see its clients disconnected with 0x8E when it returns (their sessions kept for their interval).
+3. A record written by an earlier release has no `ExpiryKnown` and keeps the old rule, so the window stays open for a
+   broker of an earlier release killed during a rolling upgrade, until the reclaim.
+4. Brokers of this release that disagree on `QueuePlainPublishes` answer liveness on different subjects and now release
+   each other's sessions after 30 s, where before it took a takeover or the reclaim. The options must agree already;
+   item 1 of "The v1.3.0 defaults" (answer and ask on both subjects) removes the hazard.
 
 ## The replay cursor and the hole loop: costs and paths not yet measured
 

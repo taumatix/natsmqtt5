@@ -555,3 +555,16 @@ func SetHoleCheckEvery(t interface{ Cleanup(func()) }, d time.Duration) {
 	was := holeCheckEvery.Swap(int64(d))
 	t.Cleanup(func() { holeCheckEvery.Store(was) })
 }
+
+// SetOrphanRelease changes how often a broker looks for the sessions of silent
+// brokers and how long one must stay silent before its sessions are released, for
+// the rest of the test. Set it before the brokers start.
+func SetOrphanRelease(t interface {
+	Cleanup(func())
+	Setenv(key, value string)
+}, every, silence time.Duration) {
+	serialOnly(t)
+	wasEvery, wasSilence := orphanCheckEvery, orphanSilence
+	orphanCheckEvery, orphanSilence = every, silence
+	t.Cleanup(func() { orphanCheckEvery, orphanSilence = wasEvery, wasSilence })
+}

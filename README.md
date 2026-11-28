@@ -590,11 +590,18 @@ What it costs and what it does not cover:
   (since v1.0.0).** With `-durable-wills=false` (`Options.PinDurableWills: natsmqtt5.Ptr(false)`) a
   Will belongs to the connection in memory: a broker that shuts down cleanly publishes its
   clients' Wills, one killed outright does not. See [Durable Will Messages](#durable-will-messages).
-- **A session whose broker was killed outright is resumed whenever its client
-  comes back**, however long that takes. Expiry is measured from the moment a
-  session is released, and a `kill -9` records no release. A background sweep
-  reclaims such a record once it is older than `MaxSessionExpiry` and its broker
-  has stopped answering.
+- **A session whose broker was killed outright is ended by the survivors.** A `kill -9`
+  records no disconnect, so each broker asks the brokers that other records name whether
+  they still answer (every 10 s). Once one has been silent for 30 s, its sessions are
+  released: one with a Session Expiry Interval of 0 is deleted, and any other starts its
+  interval then, never earlier than the real disconnect, so it can outlive it by those
+  30 to 40 s [MQTT-4.1.0-2]. A client that comes back first resumes its session; one with
+  an interval of 0 gets Session Present 0 at once. A broker that was only cut off from
+  NATS for that long learns it lost the sessions and disconnects their clients with 0x8E.
+  With no surviving broker the interval starts when one runs again. A record written by
+  an earlier release is not released this way: it stays resumable until the sweep
+  reclaims it, once it is older than `MaxSessionExpiry` and its broker has stopped
+  answering.
 
 ## Durable Will Messages
 
@@ -708,14 +715,12 @@ one with fewer features:
   member that is sent a message owns it from then on, a held message survives a
   killed broker and a takeover (also for a client that stays away longer than the
   group's 30 s AckWait: the surviving brokers keep saying the message is being
-  worked on while the dead broker's session record stands), and the group is told
+  worked on while the dead broker's session lasts), and the group is told
   at PUBREC. Across a killed broker the guarantee is that of QoS 2 without a
   shared subscription: it needs `PersistentSessions` and a positive
   `SessionCheckpointInterval`, and a record write that fails still lets the
-  PUBLISH go out. It stays off by default because turning it on changes what a
-  v1 client is granted ([ROADMAP.md](ROADMAP.md)); a group consumer made by a
-  release before the start was recorded (CHANGELOG [Unreleased]) does not carry
-  the start the late-backlog check reads. `Options.SharedHoldLimit` hands a
+  PUBLISH go out. A group consumer made by a release before the start was
+  recorded does not carry the start the late-backlog check reads. `Options.SharedHoldLimit` hands a
   message a connected member never acknowledges back to the group, and one held
   for a dead broker's session once the limit has passed.
 - **Enhanced authentication is opt-in.** With `Options.Auther` set, a CONNECT naming an
@@ -734,6 +739,8 @@ one with fewer features:
   has waited its whole interval, and one still live goes out with the interval less
   the whole seconds it waited (2 s with 1.3 s waited leaves 1), on every delivery
   path including retained messages, which wait from the moment they were stored.
+  An interval of 0 still reaches a subscriber served within a second. The wire
+  carries whole seconds, so a finer cut-off could not be told to the receiver.
   The time is the broker's own clock and the JetStream timestamp, so brokers that
   share a NATS server agree to within clock skew between them. A retained message
   found expired is removed from the stream by the first subscription that looks;
@@ -788,6 +795,13 @@ What the broker cannot do because of NATS or the specification, as opposed to wh
   mixes releases keeps the old window (a message published just after a joiner's SUBACK can go with the consumer the
   leaver deletes). A broker killed holding the lock delays the group's next join by up to 10 s. Lifted by upgrading every
   broker, or by a NATS release with a delete that checks the consumer is unchanged.
+- **A shared message handed back by `SharedHoldLimit` keeps the slow member's Receive Maximum slot** until its PUBACK or
+  a reconnect. The client still counts the message against its own Receive Maximum, so freeing the slot earlier would
+  let the broker exceed it [MQTT-3.3.4-9]. Nothing the broker does can lift it. The limit is one value for every group.
+- **A killed shared member's QoS 1 message can arrive twice with `SharedQoS2` pinned off.** The survivors then do not
+  hold it, so a client back after the group's 30 s AckWait is resent it while another member was given it too; it is
+  never lost, which is what QoS 1 promises. The default (`SharedQoS2` on, with `PersistentSessions`) holds it for the
+  client for as long as its session lasts.
 - **A group consumer's start can be missing.** A consumer made by an earlier release, or one that had already delivered
   when a broker of this release first saw it, has no recorded start, and the late backlog of a default queue that failed at
   startup falls back to the acknowledgement floor: a message the group acknowledged before its live copy arrived can be

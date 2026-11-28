@@ -111,6 +111,15 @@ type sessionRecord struct {
 	Subscriptions []storedSubscription
 
 	ExpirySeconds uint32
+	// ExpiryKnown says ExpirySeconds is what the connected client asked for: the
+	// claim wrote it. Without it, written by an earlier release, ExpirySeconds of
+	// an attached record can be an earlier connection's, or 0 for a new session,
+	// and no survivor ends the session by it (sessionorphan.go).
+	ExpiryKnown bool `json:",omitempty"`
+	// Orphaned says a surviving broker released the record for an owner that was
+	// gone. No broker holds the session's shared messages in memory, so the
+	// survivors go on holding them while it is resumable (orphanedHolds).
+	Orphaned bool `json:",omitempty"`
 	// ExpiresAt is when a released session stops being resumable. It is zero
 	// while a broker is serving the session, because a session with a live
 	// connection does not expire, and also for a released session whose Session
@@ -301,12 +310,12 @@ type storedDelivered struct {
 // resumable reports whether a CONNECT with Clean Start 0 may take this record
 // over.
 //
-// A record that is still attached is always resumable: either its broker is
-// alive, in which case this is an ordinary takeover [MQTT-3.1.4-3], or it died
-// without releasing the session. Expiry is measured from the moment a session
-// is released, and a broker killed outright never records one — so a session
-// whose broker vanished is resumed rather than silently dropped, and the sweep
-// is what eventually reclaims one nobody comes back for.
+// A record that is still attached is resumable: either its broker is alive, in
+// which case this is an ordinary takeover [MQTT-3.1.4-3], or it died without
+// releasing the session. Expiry is measured from the moment a session is
+// released, which for a broker killed outright is done by a survivor
+// (sessionorphan.go). The exception is claim's: a dead broker's session with an
+// interval of 0 ended with its connection.
 func (r *sessionRecord) resumable(now time.Time) bool {
 	if r.Attached || r.ExpiresAt.IsZero() {
 		return true
@@ -365,6 +374,10 @@ type sessionStore struct {
 	// record, which can be a step behind.
 	held atomic.Pointer[func(clientID string) ([]string, bool)]
 
+	// attached is the records other brokers serve, whose owners orphanLoop asks
+	// whether they are there.
+	attached *attachedIndex
+
 	stop context.CancelFunc
 }
 
@@ -400,6 +413,7 @@ func newSessionStore(ctx context.Context, js jetstream.JetStream, nc *nats.Conn,
 		queueMaxAge:      opts.OfflineQueueMaxAge,
 		owner:            owner,
 		onLost:           onLost,
+		attached:         newAttachedIndex(),
 	}
 
 	if s.ping, err = nc.Subscribe(brokerPingSubject(livenessBase(opts.SubjectPrefix, opts.QueuePlainPublishes), owner), replyEmpty); err != nil {
@@ -414,6 +428,7 @@ func newSessionStore(ctx context.Context, js jetstream.JetStream, nc *nats.Conn,
 		return nil, err
 	}
 	go s.sweepLoop(runCtx)
+	go s.orphanLoop(runCtx, orphanCheckEvery, orphanSilence)
 	return s, nil
 }
 
@@ -464,6 +479,13 @@ func clientIDFromKey(key string) (string, error) {
 // on, and whether the record was resumed rather than created — which is exactly
 // the Session Present flag of the CONNACK [MQTT-3.2.2-3].
 func (s *sessionStore) claim(ctx context.Context, clientID, identity, username string, cleanStart bool) (*sessionRecord, uint64, bool, error) {
+	return s.claimFor(ctx, clientID, identity, username, cleanStart, nil)
+}
+
+// claimFor is claim for a CONNECT whose Session Expiry Interval is expiry, which
+// the claim's own write records: a broker killed before it writes again leaves
+// the interval its client asked for. A nil expiry records none.
+func (s *sessionStore) claimFor(ctx context.Context, clientID, identity, username string, cleanStart bool, expiry *uint32) (*sessionRecord, uint64, bool, error) {
 	// A CONNECT waits on this, so it must fail rather than hang when JetStream
 	// does not answer: a client that is refused reconnects, one that is left
 	// waiting holds a connection open until its own patience runs out.
@@ -479,7 +501,7 @@ func (s *sessionStore) claim(ctx context.Context, clientID, identity, username s
 	for attempt := 0; attempt < claimAttempts; attempt++ {
 		entry, err := s.kv.Get(ctx, key)
 		if errors.Is(err, jetstream.ErrKeyNotFound) {
-			rec, rev, err := s.createFresh(ctx, key, clientID, identity, username)
+			rec, rev, err := s.createFresh(ctx, key, clientID, identity, username, expiry)
 			if errors.Is(err, jetstream.ErrKeyExists) {
 				lastErr = err
 				continue
@@ -500,7 +522,20 @@ func (s *sessionStore) claim(ctx context.Context, clientID, identity, username s
 				"client_id", clientID, "error", decodeErr)
 		}
 
-		if decodeErr != nil || cleanStart || !rec.resumable(time.Now()) {
+		var attachedElsewhere, ownerDead bool
+		if decodeErr == nil && !cleanStart && rec.resumable(time.Now()) {
+			// A record still Attached to another instance is either that broker's
+			// live session, which this claim is taking over, or one it left when it
+			// was killed. Only the second has a position worth replaying from, and
+			// only the owner's silence tells them apart.
+			attachedElsewhere = rec.Attached && rec.Owner != s.owner
+			ownerDead = attachedElsewhere && !s.ownerAlive(ctx, rec.Owner)
+		}
+		// "If it is set to 0, or is absent, the Session ends when the Network
+		// Connection is closed" (§3.1.2.11.2), and a dead broker's is.
+		ended := ownerDead && rec.ExpiryKnown && rec.ExpirySeconds == 0
+
+		if decodeErr != nil || cleanStart || ended || !rec.resumable(time.Now()) {
 			// Deleting before recreating is what makes Clean Start mean clean:
 			// overwriting would keep every field the new record happens not to
 			// set [MQTT-3.1.2-4].
@@ -509,7 +544,7 @@ func (s *sessionStore) claim(ctx context.Context, clientID, identity, username s
 				continue
 			}
 			s.deleteOwnerBlobs(ctx, clientID)
-			rec, rev, err := s.createFresh(ctx, key, clientID, identity, username)
+			rec, rev, err := s.createFresh(ctx, key, clientID, identity, username, expiry)
 			if errors.Is(err, jetstream.ErrKeyExists) {
 				lastErr = err
 				continue
@@ -517,13 +552,6 @@ func (s *sessionStore) claim(ctx context.Context, clientID, identity, username s
 			return rec, rev, false, err
 		}
 
-		previousOwner := rec.Owner
-		// A record still Attached to another instance is either that broker's
-		// live session, which this claim is taking over, or one it left when it
-		// was killed. Only the second has a position worth replaying from, and
-		// only the owner's silence tells them apart.
-		attachedElsewhere := rec.Attached && previousOwner != s.owner
-		ownerDead := attachedElsewhere && !s.ownerAlive(ctx, previousOwner)
 		if attachedElsewhere && !ownerDead {
 			rec.AwayAt, rec.AwayFromSeq, rec.AwayLateSeq, rec.Delivered, rec.DeliveredSince = time.Time{}, 0, 0, nil, time.Time{}
 			rec.DeliveredSpill = nil
@@ -532,6 +560,8 @@ func (s *sessionStore) claim(ctx context.Context, clientID, identity, username s
 		legacy := ownerDead && rec.AwayAt.IsZero() && s.queueMaxAge > 0
 		rec.Owner = s.owner
 		rec.Attached = true
+		rec.Orphaned = false
+		rec.setExpiry(expiry)
 		rec.Identity, rec.Username = identity, username
 		rec.ExpiresAt = time.Time{}
 		// What the last connection left is what this one resumes from, and it
@@ -595,7 +625,16 @@ func (s *sessionStore) peekSubscriptions(ctx context.Context, clientID string) [
 	return rec.Subscriptions
 }
 
-func (s *sessionStore) createFresh(ctx context.Context, key, clientID, identity, username string) (*sessionRecord, uint64, error) {
+// setExpiry records what the claiming CONNECT asked for. Without one the record
+// keeps its interval and stops vouching for it.
+func (r *sessionRecord) setExpiry(expiry *uint32) {
+	r.ExpiryKnown = expiry != nil
+	if expiry != nil {
+		r.ExpirySeconds = *expiry
+	}
+}
+
+func (s *sessionStore) createFresh(ctx context.Context, key, clientID, identity, username string, expiry *uint32) (*sessionRecord, uint64, error) {
 	rec := &sessionRecord{
 		Version:  sessionRecordVersion,
 		ClientID: clientID,
@@ -607,6 +646,7 @@ func (s *sessionStore) createFresh(ctx context.Context, key, clientID, identity,
 		// killed straight away leaves a successor that replays from here.
 		AwayAt: time.Now(),
 	}
+	rec.setExpiry(expiry)
 	rev, err := s.kv.Create(ctx, key, encodeRecord(rec))
 	if err != nil {
 		if errors.Is(err, jetstream.ErrKeyExists) {
@@ -1104,8 +1144,9 @@ func (s *sessionStore) loadDeliveredSpill(ctx context.Context, keys []string) (i
 // orphanedHolds returns the acknowledgement subjects of the shared-subscription
 // messages that the sessions of unreachable brokers hold: the entries of a
 // record that is Attached to another broker which does not answer a liveness
-// request. Nobody is telling JetStream that those messages are still being
-// worked on, so the group would be given them after its AckWait, which
+// request, and of a record a survivor released for such a broker while it is
+// still resumable. Nobody is telling JetStream that those messages are still
+// being worked on, so the group would be given them after its AckWait, which
 // [MQTT-4.8.2-4] and [MQTT-4.8.2-5] do not allow while the client's session
 // lives; Broker.holdOrphans does. An entry past its PUBREC (Rel) is already
 // acknowledged and has no subject to name.
@@ -1125,7 +1166,11 @@ func (s *sessionStore) orphanedHolds(ctx context.Context) []string {
 			continue
 		}
 		rec, err := decodeRecord(entry.Value())
-		if err != nil || !rec.Attached || rec.Owner == s.owner {
+		if err != nil {
+			continue
+		}
+		released := !rec.Attached && rec.Orphaned && rec.resumable(time.Now())
+		if !released && (!rec.Attached || rec.Owner == s.owner) {
 			continue
 		}
 		entries := rec.Inflight
@@ -1140,6 +1185,10 @@ func (s *sessionStore) orphanedHolds(ctx context.Context) []string {
 			}
 		}
 		if len(acks) == 0 {
+			continue
+		}
+		if released {
+			subjects = append(subjects, acks...)
 			continue
 		}
 		up, known := alive[rec.Owner]
@@ -1265,10 +1314,14 @@ func (s *sessionStore) watch(ctx context.Context) error {
 // which carries the signal.
 func (s *sessionStore) onUpdate(entry jetstream.KeyValueEntry) {
 	if entry.Operation() != jetstream.KeyValuePut {
+		s.attached.note(entry.Key(), nil, s.owner)
 		return
 	}
 
 	rec, err := decodeRecord(entry.Value())
+	if err == nil {
+		s.attached.note(entry.Key(), rec, s.owner)
+	}
 	if err != nil || rec.Owner == s.owner {
 		// Our own write looping back, or a record from a broker speaking a
 		// version we do not know: neither says we have lost anything.

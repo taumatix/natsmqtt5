@@ -218,7 +218,8 @@ func (c *conn) negotiate(ctx context.Context, cp *packet.Connect) error {
 			present bool
 			err     error
 		)
-		rec, rev, present, err = c.broker.store.claim(ctx, clientID, identity, username, cp.CleanStart)
+		expiry := c.sessionExpiry(props)
+		rec, rev, present, err = c.broker.store.claimFor(ctx, clientID, identity, username, cp.CleanStart, &expiry)
 		if err != nil {
 			c.refuse(packet.ImplementationSpecificError, "the session store is unavailable")
 			return fmt.Errorf("claiming the session for %q: %w", clientID, err)
