@@ -136,7 +136,7 @@ receipt order, so `Ack` is not synchronous with the PUBACK reaching the broker.
 ## Trade-offs and risks
 
 - **Only a resume on the same broker process resends.** *(Superseded: a session restored from the
-  record now resends too, see the 2026-10-08 section of the changelog and `restore.go`. The record
+  record now resends too, see the 2026-10-08 section of the changelog and `session_restore.go`. The record
   keeps each message's Packet Identifier, QoS state and offline-queue sequence, and the payload is
   read back from the queue.)* What stays narrower than [MQTT-4.4.0-1] taken literally is a message
   with no queue copy, and a broker killed outright.

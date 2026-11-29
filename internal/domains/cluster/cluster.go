@@ -1,0 +1,70 @@
+package cluster
+
+import (
+	"context"
+	"encoding/base64"
+	"time"
+
+	"github.com/nats-io/nats.go"
+)
+
+// What the brokers sharing a NATS cluster agree on: how one of them is asked
+// whether it is alive, and how a Client Identifier is written as a key. Both are
+// part of the contract between brokers of different releases, so neither may
+// change.
+
+// PingTimeout bounds the liveness check against the broker a record says
+// owns it. A NATS server that supports no-responders answers a request to a
+// subject nobody listens on immediately, so this is the fallback for one that
+// does not.
+const PingTimeout = 2 * time.Second
+
+// replyEmpty answers a liveness request.
+func ReplyEmpty(m *nats.Msg) { _ = m.Respond(nil) }
+
+// LivenessBase is the subject, up to the instance id, where brokers answer liveness
+// checks. It is "<prefix>.$broker." as in v1.1.0, so a mixed v1.1/v1.2 fleet agrees.
+// With -queue-plain-publishes it is "<prefix>$broker.", a sibling of the prefix
+// ("mqtt$broker.<id>.ping" for "mqtt"): the queue group that takes plain NATS
+// publishes subscribes to everything under the prefix, and a subscription that
+// matched the ping subject would turn the immediate "no responders" a dead broker
+// gives into a timeout, slowing every Will adoption and session takeover. Brokers
+// sharing a bucket must agree on the option.
+func LivenessBase(prefix string, moved bool) string {
+	if moved {
+		return prefix + "$broker."
+	}
+	return prefix + ".$broker."
+}
+
+// PingSubject is where a broker instance answers liveness checks.
+func PingSubject(base, owner string) string {
+	return base + owner + ".ping"
+}
+
+// Answers sends one liveness request to a broker instance.
+func Answers(ctx context.Context, nc *nats.Conn, base, owner string) bool {
+	ctx, cancel := context.WithTimeout(ctx, PingTimeout)
+	defer cancel()
+	_, err := nc.RequestWithContext(ctx, PingSubject(base, owner), nil)
+	return err == nil
+}
+
+// Key encodes a Client Identifier into a key-value key. A Client
+// Identifier is arbitrary UTF-8 and a key must match ^[-/_=.a-zA-Z0-9]+$, so
+// the identifier is base64url encoded: that alphabet is a strict subset of what
+// a key allows, and the encoding is total, which no escaping scheme over so
+// small a legal alphabet would be. The record carries the identifier in clear
+// text so an operator reading the bucket can still see whose session it is.
+func Key(clientID string) string {
+	return base64.RawURLEncoding.EncodeToString([]byte(clientID))
+}
+
+// clientIDFromKey reverses Key.
+func ClientIDFromKey(key string) (string, error) {
+	raw, err := base64.RawURLEncoding.DecodeString(key)
+	if err != nil {
+		return "", err
+	}
+	return string(raw), nil
+}

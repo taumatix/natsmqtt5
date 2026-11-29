@@ -84,7 +84,7 @@ CONNACK and before `deliverLoop` starts.
 
 ## Libraries added or used
 
-None. The change is confined to `handshake.go`, `session.go`, `publish.go` and `subscribe.go`, and
+None. The change is confined to `conn_handshake.go`, `session.go`, `conn_publish.go` and `conn_subscribe.go`, and
 adds `topic.MatchAny` next to `topic.Match`, which already implements MQTT-5.0 §4.7 filter matching
 including the shared-filter rule from §4.8.2.
 

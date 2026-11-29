@@ -83,10 +83,10 @@ jobs:
           check-latest: true
 
       - name: Fuzz the packet decoder
-        run: go test ./packet/ -run FuzzRead -fuzz FuzzRead -fuzztime 60s
+        run: go test ./internal/domains/packet/ -run FuzzRead -fuzz FuzzRead -fuzztime 60s
 
       - name: Fuzz the topic mapping
-        run: go test ./topic/ -run FuzzSubjectRoundTrip -fuzz FuzzSubjectRoundTrip -fuzztime 60s
+        run: go test ./internal/domains/topic/ -run FuzzSubjectRoundTrip -fuzz FuzzSubjectRoundTrip -fuzztime 60s
 
   slow:
     # Tests gated behind NATSMQTT5_SLOW_TESTS take too long for every leg of the matrix above and
@@ -132,7 +132,7 @@ jobs:
           NATSMQTT5_CLUSTER_RUNTIME: docker
           GOFLAGS: -timeout=40m
         run: |
-          names=$(go test -list '^TestCluster' . | grep '^TestCluster')
+          names=$(go test -list '^TestCluster' ./internal/domains/broker | grep '^TestCluster')
           .github/scripts/smoke.sh $names
 
       - name: No container left behind

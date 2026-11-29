@@ -2,9 +2,33 @@
 
 Fixes and features go through a pull request with CI green. `go build ./...`, `go vet ./...`,
 `gofmt -l .` (empty) and `go test -race ./...` must pass locally first. CI also runs `staticcheck` and `golangci-lint` (errcheck, gosec; `.golangci.yml`): run them as the workflow does. A
-suppression carries a one-line reason, and a G115 conversion is bounded in code before it is nolint'd. Public API changes are
-additive within a major version ([CHANGELOG.md](CHANGELOG.md)); a user-visible change adds a line
-under `## [Unreleased]`.
+suppression carries a one-line reason, and a G115 conversion is bounded in code before it is nolint'd. A user-visible change
+adds a line under `## [Unreleased]` in [CHANGELOG.md](CHANGELOG.md).
+
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) says what each package is for, where a change goes and
+which package may import which.
+
+## What must stay compatible
+
+natsmqtt5 is a program. Within a major version, these only gain things:
+
+- the `natsmqtt5` command: its path (`cmd/natsmqtt5`, for `go install`), its flags, their defaults and
+  their `NATSMQTT5_*` environment variables (`cmd/natsmqtt5/testdata/usage.txt` records them);
+- the image `ghcr.io/taumatix/natsmqtt5`: its name, tags, entry point and user.
+
+The Go packages are under `internal/` and are not an interface: rename, move and reshape them freely.
+
+Brokers are upgraded one at a time against one NATS server, so what they share is compatible too:
+NATS subjects and headers, stream, bucket and consumer names, and the stored JSON. docs/ARCHITECTURE.md,
+"What must not change between releases", lists where each is defined.
+
+## Where tests are
+
+Most tests are end to end and live in `internal/domains/broker`; the commands below name that
+package. Tests of one module sit beside it, and tests of the repository itself in
+`internal/repocheck`. After changing a test that cites a specification statement, regenerate the index:
+
+    UPDATE_CONFORMANCE=1 go test -run TestTheConformanceIndexIsCurrent ./internal/repocheck
 
 ## Tests that need a NATS cluster
 
@@ -12,7 +36,7 @@ A failure the embedded server cannot produce (a server cut off from its cluster,
 restarted, the whole cluster down for a long time) is tested against three real servers in
 containers, started by `natscluster_test.go`. They skip unless asked for:
 
-    NATSMQTT5_CLUSTER_TESTS=1 go test -run '^TestCluster' -count=1 -v .
+    NATSMQTT5_CLUSTER_TESTS=1 go test -run '^TestCluster' -count=1 -v ./internal/domains/broker
 
 It needs Apple's `container` or `docker` on `PATH` (`NATSMQTT5_CLUSTER_RUNTIME` forces one;
 `NATSMQTT5_CLUSTER_IMAGE` changes the NATS image, a public `nats:2-alpine` by default), and
