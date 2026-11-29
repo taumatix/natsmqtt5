@@ -8,14 +8,14 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/taumatix/natsmqtt5"
+	"github.com/taumatix/natsmqtt5/internal/domains/broker"
 )
 
 // serveWebSocket serves the broker's WebSocket handler at cfg.wsPath on cfg.wsListen, over TLS
 // when cfg carries a certificate. The address is bound before it returns, so a port already in
 // use fails start-up. The returned function stops the HTTP server; the connections it carries
 // are the broker's, closed by broker.Close with a DISCONNECT 0x8B.
-func serveWebSocket(broker *natsmqtt5.Broker, cfg *config, logger *slog.Logger) (stop func(), err error) {
+func serveWebSocket(broker *broker.Broker, cfg *config, logger *slog.Logger) (stop func(), err error) {
 	ln, err := net.Listen("tcp", cfg.wsListen)
 	if err != nil {
 		return nil, err

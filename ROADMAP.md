@@ -17,7 +17,7 @@ Tier 3 was closed on 2026-11-28. The whole file was audited against `main` on 20
 
 # Tier 1: MUST statements a conforming client hits in normal use
 
-No entry is open. The replay cursor (2026-10-31, `cursor.go`, `replay_cursor_test.go`) closed the last two: a
+No entry is open. The replay cursor (2026-10-31, `replay_cursor.go`, `replay_cursor_test.go`) closed the last two: a
 resume replays from a per-session cursor, so a message whose live copy never came, or came late, is sent however long
 ago it was stored, and nothing completed is sent again [MQTT-4.4.0-1], [MQTT-4.3.3-2], [MQTT-4.3.3-6]. What it left is
 in Tier 2.
@@ -58,7 +58,7 @@ worse on the skewed mix (256: 26%).
 store's reclaim (`MaxSessionExpiry`, an hour) "needs nothing built". It was a MUST window [MQTT-4.1.0-2]: an `Attached`
 record was resumable whatever its interval, so a client that asked for 0 got Session Present 1. The claim now records
 the CONNECT's interval (`ExpiryKnown`), a claim of a dead broker's interval-0 session starts a new one, and each broker
-releases the records of an owner silent for 30 s (`sessionorphan.go`), marked `Orphaned` so their shared messages stay
+releases the records of an owner silent for 30 s (`sessionstore/orphan.go`), marked `Orphaned` so their shared messages stay
 held until the interval passes (`killed_expiry_test.go`; a cut-off broker over three servers in
 `killed_expiry_cluster_test.go`). **Left:** see "Releasing a dead broker's sessions" under Operations.
 
@@ -78,7 +78,7 @@ and no deployment has asked for a value per group. Revisit if one does.
 
 **Done (opt-in):** `Options.PublisherClockExpiry` (`-publisher-clock-expiry`, off by default) makes the publishing
 broker stamp `Mqtt5-Published-At` (nanoseconds) on a PUBLISH that carries a Message Expiry Interval, and a receiving
-broker counts a live copy's wait from it (`arrivedAt`, `expiry.go`). A stamp later than the receiver's clock counts as
+broker counts a live copy's wait from it (`arrivedAt`, `natsmsg/expiry.go`). A stamp later than the receiver's clock counts as
 no wait, so a clock running ahead cannot shorten the interval; a stored copy still counts from the JetStream timestamp.
 The trust caveat is on the option and in the README. Tested with a delayed NATS leg
 (`publisher_clock_expiry_test.go`) and, since 2026-11-28, with the delay on the route between two cluster servers
@@ -87,7 +87,7 @@ README's Known limits.
 
 ## A shared subscription's membership: the edges left
 
-**Done.** A shared subscription ends when its last session does (`sharedmembers.go`), a killed broker's included, now
+**Done.** A shared subscription ends when its last session does (`shared_members.go`), a killed broker's included, now
 that its sessions end on their interval (above). A record that a broker still serves (`Attached`) and that does not list
 the group is not swept, because a SUBSCRIBE writes the entry before the record; a released one that does not list it is.
 
@@ -120,7 +120,7 @@ shared subscription has.
    back to the acknowledgement floor, with the window as it was. A consumer that has already delivered when a new
    broker first sees it has no start either.
 2. **Closed within AckWait.** A message pulled and sent but not yet checkpointed: for QoS 2 there is no such moment,
-   since `deliver` and `deliverBurst` (`subscribe.go`) write the record before the PUBLISH. Killed the instant the
+   since `deliver` and `deliverBurst` (`conn_subscribe.go`) write the record before the PUBLISH. Killed the instant the
    client has the PUBLISH, the survivor resends it with DUP and the original identifier and the other member is never
    given it (`TestAKilledBrokersSharedQoS2MessageJustSentIsCompletedByTheSameClient_MQTT_4_8_2_4_MQTT_4_8_2_5`, which
    fails with the write before the PUBLISH removed).
@@ -131,7 +131,7 @@ shared subscription has.
    `SetPubrecGate` holding the PUBREC before `awaitPubcomp`; it fails if a restore hands a pre-PUBREC entry back).
 4. **Closed (2026-11-01).** A killed broker's held messages were held again only when the session was restored, so a
    client away longer than the AckWait (30 s) found its message given to another member and was then sent it as well.
-   `Broker.holdOrphans` (`held.go`, started with `SharedQoS2` and persistent sessions) reads the session records every
+   `Broker.holdOrphans` (`shared_held.go`, started with `SharedQoS2` and persistent sessions) reads the session records every
    AckWait/3 and says `+WPI` for the Ack subjects that a record Attached to a broker that does not answer a liveness
    request names (`sessionStore.orphanedHolds`), without restoring the session. It lasts as long as the record, or
    `SharedHoldLimit` from the first sighting, after which the message goes back to the group once
@@ -141,8 +141,8 @@ shared subscription has.
    "The v1.3.0 defaults" under Operations).
 5. **Closed for a held shared message (2026-11-01); the rest is a documented limit.** `checkpointNow` dropped the record
    write's error, so a PUBLISH could go out after a failed write. For a message held in a shared group (`recordQoS2`,
-   `subscribe.go`) the delivery now fails when the write does: the message is not sent but handed back to the group, the
-   connection ends, and a PUBREL whose record cannot be written is held (`drainPubrels`, `publish.go`) until the client is
+   `conn_subscribe.go`) the delivery now fails when the write does: the message is not sent but handed back to the group, the
+   connection ends, and a PUBREL whose record cannot be written is held (`drainPubrels`, `conn_publish.go`) until the client is
    back (`shared_qos2_record_test.go`, both fail without the change; the write is made to fail with
    `SetSessionSaveFault`). **Limit, not buildable:** with `SessionCheckpointInterval` negative, or without
    `PersistentSessions`, no record is written, and a message that is not held in a shared group is still sent after a
@@ -175,10 +175,10 @@ the exchange can end — unsubscribe, disconnect, session expiry, takeover.
 
 The shared backlog changed this: a member takes a message off the group's consumer
 and the message becomes that session's in-flight state, exactly the handover
-described above, and QoS 1 is held in JetStream until its PUBACK (`held.go`). The
+described above, and QoS 1 is held in JetStream until its PUBACK (`shared_held.go`). The
 separate arbitration stream is therefore not needed; what is needed is below, in
 the order that ships something each time. SUBACK keeps granting QoS 1 on `$share/`
-(`subscribe.go`, the cap before `granted`) until the last piece is done, so the
+(`conn_subscribe.go`, the cap before `granted`) until the last piece is done, so the
 first two change nothing a client sees.
 
 ### 1. Done (2026-10-31): a held QoS 2 message survives a killed broker and a takeover
@@ -222,7 +222,7 @@ behind a hole take 2.5 s with the scans on (33 consumer creates, 25 deletes, 8 s
 deliveries) and 3.0 s with them off, so the scans are not visible in the delivery rate. The 400 ids past the record's
 bound are written as 2 chunks, at the checkpoint and the release. The cost is bounded and small; no change made.
 
-**Today:** a session whose record or memory has a replay cursor (`cursor.go`) is replayed from it; one without is
+**Today:** a session whose record or memory has a replay cursor (`replay_cursor.go`) is replayed from it; one without is
 replayed from `OfflineQueueRewind` before its release, as before, and keeps the rewind's limits: a message whose live
 copy never came and that is older than the rewind is lost, and a late copy more than `deliveredSeqWindow` (8192)
 sequences below what the session has delivered is not noted [MQTT-4.4.0-1]. A session is without a cursor when:
@@ -281,7 +281,7 @@ chunk write is retried at the next change, not by itself.
 connected, which [MQTT-4.4.0-1] allows (it requires the resend on reconnect) but a client cannot tell from a lost one.
 A scan that finds a hole older than a few seconds could hand it to the catch-up path: **done (2026-11-24)** under `ReconnectCatchUp` (`holeLoop`, see DurablePublish item 1 below); without that option a hole still waits for the next resume. **Done (2026-11-04):** a resume
 whose queue read fails (an error other than an empty or unanswered fetch, which are read again since 2026-10-31) is
-read again while the client stays connected, 250 ms doubling to 5 s for at most 30 s (`readUntilDone`, `offline.go`;
+read again while the client stays connected, 250 ms doubling to 5 s for at most 30 s (`readUntilDone`, `replay_offline.go`;
 `replay_read_retry_test.go`, which fails without it). **Left:** past 30 s it gives up and logs "what it held is lost
 for this session" as before, until the next resume; the retry holds live messages back while it runs
 ([MQTT-4.6.0-5]), so a queue that is down for the whole 30 s delays a resumed client's live traffic by that much (not
@@ -295,7 +295,7 @@ stream info request and each 1024 deliveries a filtered read; both measured abov
 **Reproduced and closed for routes (2026-11-01):** with the subscriber's server cut off from its peers (`Isolate`) and
 both brokers still connected to their own servers, a QoS 1 message published meanwhile was stored in the R3 queue and
 never reached the subscriber. The event exists after all: the server sends its clients an INFO with the cluster's
-client URLs when a route goes or comes, which nats.go keeps as `DiscoveredServers()`. `routewatch.go` polls that set
+client URLs when a route goes or comes, which nats.go keeps as `DiscoveredServers()`. `nats_routewatch.go` polls that set
 (every 200 ms) under `ReconnectCatchUp`; a change is treated as a drop (live copies held), and once it has stayed the
 same for 1.5 s the sessions catch up from the queue as after a reconnect. Test:
 `TestClusterReconnectCatchUpSendsWhatARouteLostWhileBothBrokersStayConnected`. What it does not see: a flap shorter
@@ -305,14 +305,14 @@ a broker that sets `nats.IgnoreDiscoveredServers`. An isolation longer than the 
 
 **Design (2026-10-31).** No new stream and no subject change: the queue stream already holds a copy of every QoS 1
 and 2 message published through a broker, stored before its live copy goes out (`offlineQueue.keep`), and a
-connected session can already read it in order (the catch-up of `catchup.go`). So the smallest closure is to make a
+connected session can already read it in order (the catch-up of `replay_catchup.go`). So the smallest closure is to make a
 connected session catch up when its broker knows it missed live copies. The one event a broker sees is its own NATS
 connection dropping (nats.go's disconnect and reconnect handlers, chained onto any the caller set). A stream over
 the live subjects would overlap `$retained.>` (JetStream refuses it) and needs a subject layout change; per-session
 JetStream consumers cost a consumer per subscription. Neither is needed for the drop.
 
 **Done (2026-10-31):** `Options.ReconnectCatchUp` (`-reconnect-catch-up`), off by default, an error with
-`DisableOfflineQueue` (`reconnect.go`). On the drop every connected session holds its live QoS 1 and 2 copies back;
+`DisableOfflineQueue` (`nats_reconnect.go`). On the drop every connected session holds its live QoS 1 and 2 copies back;
 on the reconnect each reads the queue from `OfflineQueueRewind` before the drop, or from just after the newest
 sequence the broker had seen if lower (a server dead behind an open socket is noticed only when the pings fail), no
 lower than it can read without sending a delivered id twice (`session.catchUpFloor`), and only what was stored after
@@ -327,20 +327,20 @@ made after the message) and `TestClusterReconnectCatchUpSendsWhatWasPublishedWhi
 1. **Done (2026-11-24):** route flaps and the losses no event reports. nats.go has no event for them
    (`DiscoveredServersCB` fires only for a URL the connection has never seen, so a route that comes back after a
    flap is silent, and `IgnoreDiscoveredServers` stops `DiscoveredServers` changing at all), so the broker no longer
-   waits for one: under `ReconnectCatchUp` each connection runs `holeLoop` (`holewatch.go`), which every 30 s scans
+   waits for one: under `ReconnectCatchUp` each connection runs `holeLoop` (`replay_holewatch.go`), which every 30 s scans
    its session's cursor for holes and sends those at least that old while the client stays connected
    (`TestReconnectCatchUpSendsAHoleWhileTheClientStaysConnected_MQTT_4_4_0_1`, a live copy withheld with no drop at
    all; fails without the loop). A lost live copy is found and sent within one to two intervals whatever lost it.
    **Left:** that is one stream read per connected session per interval (a scan reads from the cursor to the
    stream's end; not measured), and a session without a cursor (see the replay-cursor entry) is not scanned.
 2. **Done (2026-11-24):** a live copy nats.go drops as a slow consumer is reported through the connection's error
-   handler; `slowConsumer` (`reconnect.go`) holds live copies and 1.5 s after the last report starts the same catch-up
+   handler; `slowConsumer` (`nats_reconnect.go`) holds live copies and 1.5 s after the last report starts the same catch-up
    as a reconnect, from `OfflineQueueRewind` before the report (`reconnect_slow_consumer_test.go`, which fails without
    it: a held handler and a two-message pending cap make nats.go drop five of eight). Not measured: a slow consumer
    that keeps reporting holds live copies back for as long as it does.
 3. **Done (2026-11-24):** a message the drop lost that a cursor scan had made a hole before the reconnect's catch-up
    started (the catch-up starts at the cursor) is now sent by the catch-up, which reads the session's holes first, each
-   by its sequence, and skips them afterwards (`catchUpHoles`, `catchup.go`;
+   by its sequence, and skips them afterwards (`catchUpHoles`, `replay_catchup.go`;
    `TestReconnectCatchUpSendsAHoleTheCursorLeftBelowItsStart_MQTT_4_4_0_1`, which times out without it). A hole made by
    anything other than a drop is still sent only at the next resume (the *Also* item above).
 
@@ -364,13 +364,45 @@ twice (QoS 1 allows both).
 
 # Operations and robustness (not conformance)
 
+## The program cannot authenticate or authorize clients
+
+**Blocked by:** a decision on what the command offers (a password file, JWT, client certificates, SCRAM, or a
+call-out over NATS).
+
+`cmd/natsmqtt5` sets no `Authenticator`, `Authorizer` or `Auther`, so every client that reaches the port is
+accepted and may take over any Client Identifier. The engine implements all three (`internal/domains/auth`, with
+SCRAM-SHA-256 in `auth/scram`) and `Broker.Reauthorize`; they could only be reached by embedding the Go packages,
+which stopped being offered when the broker became a program. Until the command configures them they are tested
+code that no deployment can run.
+
+## Settings only an embedding application could change
+
+**Blocked by:** nothing.
+
+The command never sets 26 fields of `broker.Options`, among them `ReceiveMaximum`, `MaximumPacketSize`,
+`MaxSessionExpiry`, `ConnectTimeout`, `SharedHoldLimit`, `WebSocketOriginPatterns` and every stream's storage and
+replica count (so a clustered deployment cannot ask for 3 replicas). For each: add a flag, or delete the field and
+keep its default. The `Pin*` fields can fold into the plain settings at the same time, since only Go code needed
+to tell "unset" from false.
+
+## Splitting the engine
+
+**Blocked by:** a design.
+
+`internal/domains/broker` is still 11,833 lines: `conn` has 131 methods, `session` 111 and `Broker` 82, and the
+replay, shared-subscription and checkpoint code reads and writes the fields of all three
+([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), "The engine"). Each step moves state behind a type of its own
+before it can move to a package. The first candidates are the replay cursor (`replayCursor` and its holes, which
+`replay_cursor_test.go` already models separately), the in-flight set with its Packet Identifiers and send quota,
+and the outbound topic aliases.
+
 ## The v1.3.0 defaults: a mixed fleet, a cost and a slower failure
 
 `SharedQoS2` and `QueuePlainPublishes` became the default without a major version (CHANGELOG [Unreleased],
 MIGRATION.md). What that left, in the order it limits a deployment:
 
 1. **A rolling upgrade across the liveness subject. Blocked by:** nothing. A v1.2 broker answers liveness checks on
-   `<prefix>.$broker.<id>.ping` and a v1.3 one on `<prefix>$broker.<id>.ping` (`livenessBase`, `sessionstore.go`), so each
+   `<prefix>.$broker.<id>.ping` and a v1.3 one on `<prefix>$broker.<id>.ping` (`livenessBase`, `sessionstore/store.go`), so each
    side finds the other dead and, with `DurableWills` or `PersistentSessions`, adopts its Wills and takes its sessions.
    The upgrade note says to pin `QueuePlainPublishes` off first, which every operator has to read and do. A v1.3.x
    broker could subscribe to both subjects, and ask on both, which makes the mixed fleet safe by construction; the pin
@@ -428,8 +460,8 @@ waited for would let a broker killed after the client has the PUBLISH lose the e
 store (a quicker disk or `sync_interval` on the NATS server; the broker cannot choose either).
 
 **Done (2026-10-30):** messages waiting together share the record written before their PUBLISH
-(`deliverBurst`, `subscribe.go`) and PUBRELs queued while a record is written share the next one
-(`queuePubrel`, `publish.go`), so a burst of 32 costs 0.42 ms a message instead of 1.43
+(`deliverBurst`, `conn_subscribe.go`) and PUBRELs queued while a record is written share the next one
+(`queuePubrel`, `conn_publish.go`), so a burst of 32 costs 0.42 ms a message instead of 1.43
 (`BenchmarkQoS2DeliveryBurst/Durable`, a subscriber with a persistent session, one client; the
 non-persistent ceiling is 0.09 ms). Killed-broker tests cover the burst (`killed_qos2_burst_test.go`).
 **Left:** one client in lockstep (`BenchmarkQoS2Delivery`) has nothing to share: two writes a message,
@@ -479,7 +511,7 @@ an MQTT PUBLISH. The live copy then carries the id and queue sequence, so away s
 backlog hands QoS 1 and 2 work only to connected members (which closes the shared half of this entry for those
 messages without touching queue groups), and `ReconnectCatchUp` covers it. Additive, off by default.
 
-**Done (2026-10-31):** `Options.NATSIngest` (`-nats-ingest`, `ingest.go`): topic and QoS checked as a PUBLISH's, a `$`
+**Done (2026-10-31):** `Options.NATSIngest` (`-nats-ingest`, `nats_ingest.go`): topic and QoS checked as a PUBLISH's, a `$`
 topic always refused (it would write `$retained` or `$queue`), retained stored, queue copy kept, live copy published, `DurablePublish`'s flush honoured; a request is answered
 with `Mqtt5-Msg-Id` and `Mqtt5-Queue-Seq`, or `Mqtt5-Ingest-Error`. Tests (`ingest_test.go`, two brokers on one
 NATS, a plain nats.go client): an away session is replayed, a connected one gets it once with its properties, 30

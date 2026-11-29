@@ -28,7 +28,7 @@ out=$(mktemp)
 trap 'rm -f "$out"' EXIT
 
 status=0
-go test -run "^(${pattern})\$" -count=1 -v . >"$out" 2>&1 || status=1
+go test -run "^(${pattern})\$" -count=1 -v ./internal/domains/broker >"$out" 2>&1 || status=1
 cat "$out"
 
 for name in "$@"; do

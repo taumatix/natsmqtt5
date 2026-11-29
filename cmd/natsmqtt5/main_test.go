@@ -8,7 +8,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/taumatix/natsmqtt5"
+	"github.com/taumatix/natsmqtt5/internal/domains/broker"
 )
 
 // env builds a getenv function over a map, so a test never touches the real
@@ -22,8 +22,8 @@ func TestParseConfigDefaults(t *testing.T) {
 	require.NoError(t, err)
 
 	assert.Equal(t, "nats://127.0.0.1:4222", cfg.broker.NATSURL)
-	assert.Equal(t, natsmqtt5.DefaultListen, cfg.broker.Listen)
-	assert.Equal(t, natsmqtt5.DefaultSubjectPrefix, cfg.broker.SubjectPrefix)
+	assert.Equal(t, broker.DefaultListen, cfg.broker.Listen)
+	assert.Equal(t, broker.DefaultSubjectPrefix, cfg.broker.SubjectPrefix)
 	assert.False(t, cfg.broker.DisableRetained)
 	assert.False(t, cfg.broker.PersistentSessions, "session persistence is opt-in")
 	assert.False(t, cfg.broker.OfflineQueue, "the queue is left to its default, which a broken stream only warns about")
