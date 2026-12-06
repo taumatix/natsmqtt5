@@ -403,7 +403,7 @@ unsubscribes it from NATS and forgets it. A session can therefore outlive its in
 sweep interval, never fall short of it, and a client that returns after the interval gets Session
 Present 0 whether or not the sweep has run.
 
-Turn that off with `-persistent-sessions` / `NATSMQTT5_PERSISTENT_SESSIONS=true`. Every broker
+Turn it on with `-persistent-sessions` or `NATSMQTT5_PERSISTENT_SESSIONS=true`; it is off by default. Every broker
 that should share sessions needs it set, and needs the same `-stream-prefix`, since that names the
 bucket. The bucket uses file storage and 1 replica; neither is settable from the command.
 

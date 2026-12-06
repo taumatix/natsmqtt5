@@ -102,12 +102,10 @@ does not fail the build.
 
 `checked` is bumped on every maintenance pass whether or not anything moved, because an
 unrefreshed date cannot be told apart from an unchecked one. It moves only as far as that pass
-actually checked. All four pins read 2026-09-24: the three `github-release` ones because the drift checker
-queried them that day, and `mqtt-specification` because the OASIS document was re-opened and its
-status line read, which is what had been missing when it lagged its neighbours by two days.
-Drift is reported by:
-
-    /Users/taumatix/bootstrap/bin/check-upstream-drift.py <checkout>
+actually checked. All five pins read 2026-11-23: the three `github-release` ones because the drift checker
+queried them that day, and `mqtt-specification` and `scram-rfcs` because the OASIS page and the
+two RFC pages were fetched and read.
+A drift check compares each pin with upstream and reports any that moved.
 
 A pin may carry a `hold:` with a reason, and the checker then reports it as **HELD** rather than
 DRIFTED. The gap is still measured and printed; only the alarm is suppressed. A checker that
