@@ -197,5 +197,4 @@ that to the two levels its own data lives under (`$retained`, `$queue`) for appl
 
 ## Keeping it current
 
-Re-run the review when the code or the specification has moved a lot. When a fix lands, cite the
-statement it addresses in the test that proves it, and update its row here.
+When a fix lands, cite the statement it addresses in the test that proves it, and update its row here.

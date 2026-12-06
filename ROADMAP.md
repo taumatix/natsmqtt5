@@ -115,7 +115,7 @@ shared subscription has.
    stream sequence it started after in its metadata (`natsmqtt5-start-seq`, written by whichever broker makes it, while
    nothing has been delivered from it, so the value is exact), and a late backlog skips the live copy of everything
    above it (`TestALateBacklogSkipsTheLiveCopyOfAMessageTheGroupAlreadyAcknowledged_MQTT_4_3_3_2_MQTT_4_8_2_5`, which
-   failed before: 3 to 7 of ten came twice). Additive, and no `DeliverPolicy` change, so a mixed-version fleet still
+   failed before: 3 to 7 of ten came twice). It changes no `DeliverPolicy`, so a mixed-version fleet still
    works; what an earlier release's broker does is update the consumer and drop the metadata, and then the check falls
    back to the acknowledgement floor, with the window as it was. A consumer that has already delivered when a new
    broker first sees it has no start either.
@@ -171,7 +171,7 @@ consumer G" but has no concept of "unacked by member B".
 
 **Shape:** a separate arbitration stream with create-only compare-and-set for
 ownership, a private per-member copy of the message, and cleanup for every way
-the exchange can end — unsubscribe, disconnect, session expiry, takeover.
+the exchange can end: unsubscribe, disconnect, session expiry, takeover.
 
 The shared backlog changed this: a member takes a message off the group's consumer
 and the message becomes that session's in-flight state, exactly the handover
@@ -214,7 +214,7 @@ granted QoS 1.
 
 ## The replay cursor: what falls back to the time rewind, and what waits for a resume
 
-**Done.** What is left is costs not yet measured (see "Operations and robustness").
+**Done.** What is left is costs not yet measured (see "Operations").
 
 **Measured (2026-11-01, `TestClusterReplayCursorCostPerSubscribeAndPerDelivery_MQTT_4_4_0_1`, three `nats:2-alpine`
 servers in Apple containers, an R3 queue):** a SUBSCRIBE costs one stream info request (3-7 ms). 4496 deliveries
@@ -362,7 +362,7 @@ the queue too (`durable_id_property_test.go`).
 duplicate window is still queued twice, and the live copy is sent again either way, so a connected subscriber can see it
 twice (QoS 1 allows both).
 
-# Operations and robustness (not conformance)
+# Operations (not conformance)
 
 ## The program cannot authenticate or authorize clients
 
@@ -509,7 +509,7 @@ plain NATS client that wants the queue publishes through a broker: on `<prefix>.
 nothing but the brokers subscribes to (one NATS queue group), and the broker that takes it does what it does for
 an MQTT PUBLISH. The live copy then carries the id and queue sequence, so away sessions are replayed, the shared
 backlog hands QoS 1 and 2 work only to connected members (which closes the shared half of this entry for those
-messages without touching queue groups), and `ReconnectCatchUp` covers it. Additive, off by default.
+messages without touching queue groups), and `ReconnectCatchUp` covers it. Off by default.
 
 **Done (2026-10-31):** `Options.NATSIngest` (`-nats-ingest`, `nats_ingest.go`): topic and QoS checked as a PUBLISH's, a `$`
 topic always refused (it would write `$retained` or `$queue`), retained stored, queue copy kept, live copy published, `DurablePublish`'s flush honoured; a request is answered
@@ -568,7 +568,7 @@ the consumer is still delivered live (`TestALateBacklogStillDeliversTheLiveCopyO
 the floor could not tell from one stored before the consumer, is skipped: the group consumer records, in its metadata,
 the stream sequence it started after (exact while nothing has been delivered from it), and the late backlog uses that
 instead of the floor (`TestALateBacklogSkipsTheLiveCopyOfAMessageTheGroupAlreadyAcknowledged_MQTT_4_3_3_2_MQTT_4_8_2_5`).
-The consumer's `DeliverPolicy` is untouched, so this is additive. **Left:** a consumer with no recorded start (made
+The consumer's `DeliverPolicy` is untouched, so a mixed-version fleet still works. **Left:** a consumer with no recorded start (made
 by an earlier release, or whose metadata an earlier release's update dropped) is judged by the floor as before.
 
 **Done (2026-11-01):** the start survives an earlier release's update. It is also kept in `start.<hash>` in the

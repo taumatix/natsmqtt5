@@ -5,19 +5,18 @@ An MQTT v5.0 broker that uses an existing NATS server as its messaging core.
 `nats-server` speaks MQTT 3.1.1 and [will not be adding v5][issue3369]: "we don't
 want to own the ongoing maintenance cost for the *massive* API surface increase
 that comes with MQTT 5 at this time." This is the other option raised in that
-thread — a separate broker that keeps NATS as the messaging engine, so you point
-it at the NATS cluster you already run rather than deploying a second,
-unrelated message bus.
+thread: a separate broker that keeps NATS as the messaging engine. You point it
+at the NATS cluster you already run instead of deploying a second message bus.
 
 [issue3369]: https://github.com/nats-io/nats-server/issues/3369
 
-> **Built against:** MQTT 5.0 (OASIS, 2019-03-07 — still the current revision), `nats.go` v1.54.0
+> **Built against:** MQTT 5.0 (OASIS, 2019-03-07, still the current revision), `nats.go` v1.54.0
 > and `nats-server` v2.15.0, checked 2026-10-07. Both are the latest releases. Since v0.9.1 this
 > module needs **Go 1.26** ([#11](https://github.com/taumatix/natsmqtt5/issues/11)). Go 1.25 left
 > upstream security support on 2026-08-19, and both NATS releases declare `go 1.26.0`. Holding the
 > floor had kept `golang.org/x/crypto` below the fix for two `x/crypto/ssh` DoS advisories
-> ([GO-2026-6354][g54], [GO-2026-6355][g55]). See [UPSTREAM.md](UPSTREAM.md),
-> [CHANGELOG.md](CHANGELOG.md) for what each release changed under you, and
+> ([GO-2026-6354][g54], [GO-2026-6355][g55]). See [UPSTREAM.md](UPSTREAM.md) for the pins,
+> [CHANGELOG.md](CHANGELOG.md) for what each release changed under you,
 > [CONFORMANCE.md](CONFORMANCE.md) for a statement-by-statement review against the MQTT 5
 > specification, and [ROADMAP.md](ROADMAP.md) for where the broker knowingly does not yet conform,
 > in the order it will be fixed.
@@ -33,8 +32,8 @@ MQTT v5 clients ──TCP/TLS──▶ natsmqtt5 ──▶ your existing NATS se
 ## What it does
 
 - **Speaks MQTT v5 to clients.** All fifteen control packets, all 27 properties.
-  Verified against the [Eclipse Paho v5][paho] client over a real socket, and by the Eclipse Paho
-  interoperability suite, run on every pull request ([conformance/PAHO.md](conformance/PAHO.md)).
+  Tested with the [Eclipse Paho v5][paho] client over a real socket, and with the Eclipse Paho
+  interoperability suite, which runs on every pull request ([conformance/PAHO.md](conformance/PAHO.md)).
 - **Uses NATS for everything underneath.** Topics become NATS subjects,
   subscriptions become NATS subscriptions, shared subscriptions become NATS
   queue groups, retained messages live in a JetStream stream.
@@ -81,8 +80,8 @@ docker compose up -d
 mosquitto_pub -V 5 -h localhost -p 1883 -t sensors/7/temp -m 21.5
 ```
 
-Every flag has an environment variable twin — upper-case, `-` becomes `_`,
-behind a `NATSMQTT5_` prefix — so `-subject-prefix` is
+Every flag has an environment variable twin: upper-case, `-` becomes `_`,
+behind a `NATSMQTT5_` prefix, so `-subject-prefix` is
 `NATSMQTT5_SUBJECT_PREFIX`. An explicit flag beats the environment. Run
 `docker run --rm ghcr.io/taumatix/natsmqtt5:v1.2.2 -h` for the full list.
 
@@ -120,7 +119,7 @@ whole, not to individual MQTT clients. Tracked in [ROADMAP.md](ROADMAP.md).
 
 ## MQTT over WebSocket
 
-Browsers and many hosted deployments reach MQTT only through WebSocket. `-ws-listen :8083`
+Browsers and many hosted deployments can reach MQTT only through WebSocket. `-ws-listen :8083`
 (`NATSMQTT5_WS_LISTEN`) serves it, at the path `-ws-path` (`NATSMQTT5_WS_PATH`, `/mqtt` by default).
 The connection joins the same broker, sessions and subscriptions as the TCP listener. `-tls-cert` and
 `-tls-key` (`NATSMQTT5_TLS_CERT`, `NATSMQTT5_TLS_KEY`) make both that listener (`wss://`) and
@@ -158,8 +157,7 @@ logging at info when it comes up. The settings:
 
 The queue's stream uses file storage and 1 replica; neither is settable from the command.
 
-**Without the queue (no JetStream, or `-no-offline-queue`) the broker still
-does not promise what it cannot keep.** It holds the QoS 1 and 2 messages
+**Without the queue (no JetStream, or `-no-offline-queue`)** the broker holds the QoS 1 and 2 messages
 published while a session is away in its own memory, up to
 the away-buffer limit per session (1000 by default, at most 2048;
 `-away-buffer-messages` / `NATSMQTT5_AWAY_BUFFER_MESSAGES`), and delivers them in
@@ -412,7 +410,7 @@ bucket. The bucket uses file storage and 1 replica; neither is settable from the
 The subscription set is mirrored into a JetStream key-value bucket
 (`MQTT5_sessions` by default), keyed by Client Identifier. A CONNECT claims the
 record with a compare-and-swap on its revision, so of two brokers racing for one
-Client Identifier exactly one wins — and the loser disconnects its client with
+Client Identifier exactly one wins, and the loser disconnects its client with
 `0x8E Session taken over` rather than serving it in parallel [MQTT-3.1.4-3].
 That claim is also what makes the `Session Present` flag mean something across a
 restart.
@@ -547,9 +545,6 @@ old behaviour. [MIGRATION.md](MIGRATION.md) says per change what differs and who
 
 ## What it does not do
 
-Stated plainly, because a broker you cannot trust the limits of is worse than
-one with fewer features:
-
 - **The offline queue needs JetStream, and covers what passes through a
   broker.** A broker without JetStream, or with `-no-offline-queue`, holds QoS
   1 and 2 messages for a session that is away in memory only, up to
@@ -629,8 +624,8 @@ one with fewer features:
   message to its NATS connection and acknowledges; the write is flushed
   microseconds later. A broker killed in that window loses a QoS 1 message it
   has already acknowledged. A SUBACK, by contrast, does wait for the NATS
-  server to confirm the subscription — otherwise a message published
-  immediately after subscribing could be dropped, which is a loss the client
+  server to confirm the subscription, because a message published
+  immediately after subscribing could otherwise be dropped, a loss the client
   has no way to notice.
 - **Topics containing a space, a tab, `*`, `>` or `DEL` are refused** with
   `0x90 Topic Name invalid` unless `-escape-nats-wildcards` is set. MQTT
@@ -696,8 +691,8 @@ The MQTT layer is written against the [OASIS MQTT v5.0 Standard][spec] of
 - Integration tests run a real NATS server in-process with JetStream, a real
   broker, and the Eclipse Paho v5 client over a real TCP socket.
 - The packet decoder and the topic mapping are fuzzed in CI.
-- Every conformance statement a change touches is proved by an integration test against a real NATS
-  server, citing its `[MQTT-x.y.z-n]` id; see [CONTRIBUTING.md](CONTRIBUTING.md).
+- A change that touches a conformance statement comes with an integration test against a real NATS
+  server that cites its `[MQTT-x.y.z-n]` id; see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 [spec]: https://docs.oasis-open.org/mqtt/mqtt/v5.0/os/mqtt-v5.0-os.html
 

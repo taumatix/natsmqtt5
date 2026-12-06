@@ -67,7 +67,7 @@ controls. This file says which versions it was built and checked against.
 ## What each pin means
 
 **The MQTT 5.0 specification** is the contract this broker exists to honour, and it does not
-move — MQTT 5.0 is a finished OASIS standard. Clauses are cited inline in the source
+move: MQTT 5.0 is a finished OASIS standard. Clauses are cited inline in the source
 (`MQTT-5.0 §3.8.2.1.2` and so on) so a reader can check a behaviour against the text rather than
 against an assertion here. Where the broker deliberately does not conform, `ROADMAP.md` says so
 and why.
@@ -89,21 +89,20 @@ is the client the broker is built on.
 [g54]: https://pkg.go.dev/vuln/GO-2026-6354
 [g55]: https://pkg.go.dev/vuln/GO-2026-6355
 
-**`paho.golang` is the independent client** the end-to-end tests use. That independence is the
-point: a test that drives the broker with its own encoder proves self-consistency, not
-conformance. A third-party client that has never seen this code is the thing that can catch a
-wire-format mistake.
+**`paho.golang` is the independent client** the end-to-end tests use. A test that drives the
+broker with its own encoder shows only that the encoder and decoder agree. A third-party client
+that has never seen this code can catch a wire-format mistake.
 
 **`compose.yaml` runs the `nats:2-alpine` image**, a floating tag that resolves to whatever 2.x
-is current — deliberately different from the go.mod pin, so the compose stack exercises the
-broker against a *newer* server than the test suite compiles in. A break there is an early
-warning, not a build failure.
+is current. It differs from the go.mod pin on purpose: the compose stack runs the broker
+against a newer server than the test suite compiles in. A break there is an early warning and
+does not fail the build.
 
 ## How this file is kept honest
 
-`checked` is bumped on every maintenance pass whether or not anything moved — an unrefreshed
-date cannot be told apart from an unchecked one, and it moves only as far as that pass actually
-verified. All four pins read 2026-09-24: the three `github-release` ones because the drift checker
+`checked` is bumped on every maintenance pass whether or not anything moved, because an
+unrefreshed date cannot be told apart from an unchecked one. It moves only as far as that pass
+actually checked. All four pins read 2026-09-24: the three `github-release` ones because the drift checker
 queried them that day, and `mqtt-specification` because the OASIS document was re-opened and its
 status line read, which is what had been missing when it lagged its neighbours by two days.
 Drift is reported by:
@@ -111,9 +110,9 @@ Drift is reported by:
     /Users/taumatix/bootstrap/bin/check-upstream-drift.py <checkout>
 
 A pin may carry a `hold:` with a reason, and the checker then reports it as **HELD** rather than
-DRIFTED. The gap is still measured and still printed: the hold suppresses the alarm, not the
-measurement. That matters because a checker that cries drift on a decision already taken is one
-whose exit code everybody learns to ignore, and then it stops catching the real thing. No pin
+DRIFTED. The gap is still measured and printed; only the alarm is suppressed. A checker that
+cries drift on a decision already taken gets its exit code ignored, and then it stops catching
+real drift. No pin
 here is held today; the NATS holds were removed on 2026-10-07 when their reason went away.
 
 Remove a `hold:` the moment the reason stops being true, so the alarm comes back on.
