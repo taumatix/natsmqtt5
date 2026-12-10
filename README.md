@@ -12,12 +12,14 @@ at the NATS cluster you already run instead of deploying a second message bus.
 
 [issue3369]: https://github.com/nats-io/nats-server/issues/3369
 
-> **Built against:** MQTT 5.0 (OASIS, 2019-03-07, still the current revision), `nats.go` v1.54.0
-> and `nats-server` v2.15.0, checked 2026-10-07. Both are the latest releases. Since v0.9.1 this
+> **Built against:** MQTT 5.0 (OASIS, 2019-03-07). The latest release, v1.2.2, is built with `nats.go`
+> v1.55.0 and tested against `nats-server` v2.15.2; [UPSTREAM.md](UPSTREAM.md) has what `main` tracks.
+> This README describes `main`, and marks what v1.2.2 does not have as *not yet released*.
+> Since v0.9.1 this
 > module needs **Go 1.26** ([#11](https://github.com/taumatix/natsmqtt5/issues/11)). Go 1.25 left
 > upstream security support on 2026-08-19, and both NATS releases declare `go 1.26.0`. Holding the
 > floor had kept `golang.org/x/crypto` below the fix for two `x/crypto/ssh` DoS advisories
-> ([GO-2026-6354][g54], [GO-2026-6355][g55]). See [UPSTREAM.md](UPSTREAM.md) for the pins,
+> ([GO-2026-6354][g54], [GO-2026-6355][g55]). See
 > [CHANGELOG.md](CHANGELOG.md) for what each release changed under you,
 > [CONFORMANCE.md](CONFORMANCE.md) for a statement-by-statement review against the MQTT 5
 > specification, and [ROADMAP.md](ROADMAP.md) for where the broker knowingly does not yet conform,
@@ -281,7 +283,7 @@ a refusal can leave a second queue copy; `-durable-publish-dedupe`
 stream drops the retransmission (same packet identifier, DUP set, same topic and payload) inside its
 duplicate window, 2 minutes unless you changed the stream's. The live copy is still sent again. QoS 0 is not covered.
 A client that cannot rely on that (it retries under a new packet identifier, without DUP, or after a Clean Start) can name
-its own id: `-durable-publish-id-property`
+its own id (not yet released): `-durable-publish-id-property`
 (`NATSMQTT5_DURABLE_PUBLISH_ID_PROPERTY`) is the name of a User Property whose value, together with the client
 identifier, becomes the `Nats-Msg-Id`. One value per message: a second message under a value still inside the window is
 dropped from the queue. Nor are Wills: a Will goes through
@@ -340,7 +342,7 @@ no properties, which is what makes plain `nats pub` reach MQTT subscribers.
 
 A message a plain NATS client publishes on a live subject, `<prefix>.<subject>`, with an
 `Mqtt5-Qos` header of 1 or 2 is queued when `-queue-plain-publishes`
-(`NATSMQTT5_QUEUE_PLAIN_PUBLISHES=true`) is on, which it is by default since v1.3.0
+(`NATSMQTT5_QUEUE_PLAIN_PUBLISHES=true`) is on, which it is by default on `main` (not yet released; in v1.2.2 it is off by default)
 (`-queue-plain-publishes=false` or `NATSMQTT5_QUEUE_PLAIN_PUBLISHES=false` turns it off, and
 then nothing below applies). Every broker with an offline queue leaves the first copy to plain NATS
 subscribers and one broker, chosen by a NATS queue group on `<prefix>.>`, handles it as it handles an
@@ -472,7 +474,7 @@ What it costs and what it does not cover:
   (since v1.0.0).** With `-durable-wills=false` (`NATSMQTT5_DURABLE_WILLS=false`) a
   Will belongs to the connection in memory: a broker that shuts down cleanly publishes its
   clients' Wills, one killed outright does not. See [Durable Will Messages](#durable-will-messages).
-- **A session whose broker was killed outright is ended by the survivors.** A `kill -9`
+- **A session whose broker was killed outright is ended by the survivors** (not yet released; in v1.2.2 it stays resumable until a sweep reclaims it, after about an hour). A `kill -9`
   records no disconnect, so each broker asks the brokers that other records name whether
   they still answer (every 10 s). Once one has been silent for 30 s, its sessions are
   released: one with a Session Expiry Interval of 0 is deleted, and any other starts its
@@ -586,7 +588,7 @@ old behaviour. [MIGRATION.md](MIGRATION.md) says per change what differs and who
   with their original Packet Identifiers [MQTT-4.4.0-1]. A session restored
   from the store, after a restart or on another broker, resends what its record
   names; see [Persistent sessions](#persistent-sessions) for the limits.
-- **Shared subscriptions are granted QoS 2 by default since v1.3.0.** A QoS 2 request on a
+- **Shared subscriptions are granted QoS 2 by default (not yet released; v1.2.2 grants QoS 1 unless `-shared-qos2` is set).** A QoS 2 request on a
   `$share/` filter is answered with `Granted QoS 2` in the SUBACK. `-shared-qos2=false`
   (`NATSMQTT5_SHARED_QOS2=false`) grants QoS 1 as v1.2 did, which [MQTT-3.8.4-7] permits. With QoS 2: the
   member that is sent a message owns it from then on, a held message survives a
