@@ -67,11 +67,11 @@
 docker run -d --name nats --network mqtt -p 4222:4222 nats:2-alpine -js
 docker run -d --name broker --network mqtt -p 1883:1883 \
   -e NATSMQTT5_NATS=nats://nats:4222 \
-  ghcr.io/taumatix/natsmqtt5:v1.2.2
+  ghcr.io/taumatix/natsmqtt5:v1.3.0
 </code></pre>
 <p><code>docker logs broker</code> shows the broker listening:</p>
-<pre><code>time=2026-12-10T18:48:55.806Z level=INFO msg=starting version=v1.2.2 listen=:1883 nats=...
-time=2026-12-10T18:48:55.806Z level=INFO msg=&quot;mqtt broker listening&quot; addr=[::]:1883 nats=... subject_prefix=mqtt
+<pre><code>time=2026-12-11T00:25:26.872+01:00 level=INFO msg=starting version=v1.3.0 listen=:1883 nats=...
+time=2026-12-11T00:25:26.872+01:00 level=INFO msg=&quot;mqtt broker listening&quot; addr=[::]:1883 nats=... subject_prefix=mqtt
 </code></pre>
 <h2 id="send-a-message">Send a message</h2>
 <p>Subscribe in one terminal, using the Mosquitto clients from their image:</p>
@@ -93,12 +93,12 @@ time=2026-12-10T18:48:55.806Z level=INFO msg=&quot;mqtt broker listening&quot; a
 <p>Clean up with <code>docker rm -f broker nats &amp;&amp; docker network rm mqtt</code>.</p>
 <h2 id="with-docker-compose">With Docker Compose</h2>
 <p>The repository has a <code>compose.yaml</code> that starts the same pair, with the JetStream data in a volume:</p>
-<pre><code class="language-sh">curl -O https://raw.githubusercontent.com/taumatix/natsmqtt5/v1.2.2/compose.yaml
+<pre><code class="language-sh">curl -O https://raw.githubusercontent.com/taumatix/natsmqtt5/v1.3.0/compose.yaml
 docker compose up -d
 </code></pre>
 <h2 id="without-docker">Without Docker</h2>
 <p>With Go 1.26 or newer:</p>
-<pre><code class="language-sh">go install github.com/taumatix/natsmqtt5/cmd/natsmqtt5@v1.2.2
+<pre><code class="language-sh">go install github.com/taumatix/natsmqtt5/cmd/natsmqtt5@v1.3.0
 natsmqtt5 -nats nats://localhost:4222 -listen :1883
 </code></pre>
 <p>Next: <a href="/configuration/">Configuration</a>, and <a href="/security/">Security</a> before you expose the port.</p>

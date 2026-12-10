@@ -15,7 +15,7 @@ So:
 
 Do not put natsmqtt5 on the public internet by itself. Authentication in the command is an open item on the [roadmap](https://github.com/taumatix/natsmqtt5/blob/main/ROADMAP.md).
 
-If you need per-client authentication today, the v1.2.2 Go package has `Authenticator`, `Authorizer` and `Auther` hooks, which a program of your own can set. The next release removes the Go packages from public use (not yet released), so that program would stay on v1.2.2.
+If you need per-client authentication today, the v1.2.2 Go package has `Authenticator`, `Authorizer` and `Auther` hooks, which a program of your own can set. v1.3.0 removed the Go packages, so that program stays on v1.2.2.
 
 ## TLS
 
@@ -31,7 +31,7 @@ Clients then connect with `mqtts://` on 8883 and `wss://` on 8084. TLS 1.2 is th
 
 Use `-creds` for a credentials file, or `-nats-user` and `-nats-password`.
 
-This user definition for `nats-server` was tested with v1.2.2, with the default prefixes, persistent sessions, retained messages, a shared subscription and a Will, and caused no permission violation:
+This user definition for `nats-server` was tested with v1.3.0, with the default prefixes, persistent sessions, retained messages, a shared subscription and a Will, and caused no permission violation:
 
 ```
 authorization {
@@ -39,8 +39,8 @@ authorization {
     {
       user: natsmqtt5, password: change-me
       permissions: {
-        publish: ["mqtt.>", "$JS.API.>", "$JS.ACK.>", "$KV.>", "_INBOX.>", "_NATSMQTT5.>"]
-        subscribe: ["mqtt.>", "_INBOX.>", "_NATSMQTT5.>"]
+        publish: ["mqtt.>", "mqtt$broker.>", "$JS.API.>", "$JS.ACK.>", "$KV.>", "_INBOX.>", "_NATSMQTT5.>"]
+        subscribe: ["mqtt.>", "mqtt$broker.>", "_INBOX.>", "_NATSMQTT5.>"]
         allow_responses: true
       }
     }
@@ -49,7 +49,7 @@ authorization {
 ```
 
 - If you change `-subject-prefix`, replace `mqtt` in the list.
-- With `-queue-plain-publishes`, also allow `mqtt$broker.>` in both directions.
+- Brokers check that each other are alive on `mqtt$broker.>`. With `-queue-plain-publishes=false` they use a subject under `mqtt.>` instead.
 - `$JS.API.>` and `$KV.>` are wider than the broker's own streams. If the account holds other JetStream data, put the broker in its own account or narrow these to the names in [JetStream storage](/operate/#jetstream-storage).
 
 ## Who else can read and write

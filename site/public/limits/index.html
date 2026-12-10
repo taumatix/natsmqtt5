@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Limits and conformance | natsmqtt5</title>
-  <meta name="description" content="Known gaps in v1.2.2, MQTT 5 coverage, versioning and upstream versions.">
+  <meta name="description" content="Known gaps in v1.3.0, MQTT 5 coverage, versioning and upstream versions.">
   <link rel="canonical" href="https://natsmqtt5.taumatix.dev/limits/">
   <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
@@ -58,7 +58,7 @@
   </aside>
   <article class="content">
     <h1>Limits and conformance</h1>
-    <nav class="toc" aria-label="On this page"><a href="#mqtt-5-coverage">MQTT 5 coverage</a><a href="#known-gaps-in-v122">Known gaps in v1.2.2</a><a href="#fixed-but-not-yet-released">Fixed but not yet released</a><a href="#versioning">Versioning</a><a href="#built-against">Built against</a></nav>
+    <nav class="toc" aria-label="On this page"><a href="#mqtt-5-coverage">MQTT 5 coverage</a><a href="#known-gaps-in-v130">Known gaps in v1.3.0</a><a href="#versioning">Versioning</a><a href="#built-against">Built against</a></nav>
     <h2 id="mqtt-5-coverage">MQTT 5 coverage</h2>
 <p>All fifteen control packet types are handled. The repository has a <a href="https://github.com/taumatix/natsmqtt5/blob/main/CONFORMANCE.md">statement-by-statement review</a> of the specification's 252 numbered conformance statements, with the tests that cite each one. It lists no statement as violated. It is the project's own review, so also look at the outside check.</p>
 <p>The <a href="https://github.com/taumatix/natsmqtt5/blob/main/conformance/PAHO.md">Eclipse Paho MQTT 5 interoperability suite</a> has 27 tests; 24 pass in at least one of three broker configurations. The other three expect behaviour this setup does not have:</p>
@@ -67,8 +67,8 @@
 <li>a Topic Alias on a topic shorter than 8 bytes (the broker aliases only longer ones);</li>
 <li>one copy of a message for overlapping subscriptions (the broker sends one per subscription, which MQTT 5 allows).</li>
 </ul>
-<p>QoS 2 on shared subscriptions is granted as QoS 1 unless you set <code>-shared-qos2</code>.</p>
-<h2 id="known-gaps-in-v122">Known gaps in v1.2.2</h2>
+<p>QoS 2 is granted on shared subscriptions; <code>-shared-qos2=false</code> grants QoS 1.</p>
+<h2 id="known-gaps-in-v130">Known gaps in v1.3.0</h2>
 <p>Operations:</p>
 <ul>
 <li>No authentication or authorization (<a href="/security/">Security</a>).</li>
@@ -81,23 +81,15 @@
 <p>Delivery:</p>
 <ul>
 <li>Without the offline queue, a client more than 2048 messages behind loses QoS 1 and 2 messages. <code>-close-behind-clients</code> disconnects it so that it knows.</li>
-<li>A message published straight onto NATS is not queued (<a href="/nats/#publishing-from-nats">Working from NATS</a>).</li>
+<li>A message published straight onto NATS is queued only if it carries <code>Mqtt5-Qos: 1</code> or <code>2</code> (<a href="/nats/#publishing-from-nats">Working from NATS</a>).</li>
 <li>A resume reads everything queued since the client left, so a long absence on a busy broker takes longer.</li>
 <li>A retained message cleared on one broker can be served briefly by another after a short NATS partition. <code>-retained-verify-interval</code> bounds this.</li>
-<li>If reading the offline queue fails during a resume, the client gets nothing until it resumes again.</li>
-<li>With <code>-reconnect-catch-up</code>, some losses with no disconnect event, such as a slow consumer, wait until the session next resumes.</li>
-</ul>
-<h2 id="fixed-but-not-yet-released">Fixed but not yet released</h2>
-<p>These are on the main branch and will be in the next release:</p>
-<ul>
-<li>Sessions of a killed broker are released after about 30 s of silence, and expire on their own interval.</li>
-<li>The queue replay and <code>-reconnect-catch-up</code> losses above, and the position of a restarted replay is saved.</li>
-<li>A <code>-durable-publish-id-property</code> flag for deduplicating retried publishes.</li>
+<li>If the offline queue cannot be read for 30 s during a resume, the client gets nothing from it until it resumes again.</li>
 </ul>
 <h2 id="versioning">Versioning</h2>
-<p>natsmqtt5 follows <a href="https://semver.org/">semantic versioning</a>. The command's flags, their environment variables, defaults and the image name are the interface. Changed defaults are listed in the <a href="https://github.com/taumatix/natsmqtt5/blob/main/MIGRATION.md">migration notes</a>; read them before a minor upgrade too, since the next release changes two (<a href="/operate/#upgrading">Upgrading</a>).</p>
+<p>natsmqtt5 follows <a href="https://semver.org/">semantic versioning</a>. The command's flags, their environment variables, defaults and the image name are the interface. Changed defaults are listed in the <a href="https://github.com/taumatix/natsmqtt5/blob/main/MIGRATION.md">migration notes</a>; read them before a minor upgrade too, since v1.3.0 changed two (<a href="/operate/#upgrading">Upgrading</a>).</p>
 <h2 id="built-against">Built against</h2>
-<p>v1.2.2 implements MQTT Version 5.0 (OASIS Standard, 7 March 2019), is built with Go 1.26 and the <code>nats.go</code> v1.55.0 client, and is tested with an embedded <code>nats-server</code> v2.15.2. <a href="https://github.com/taumatix/natsmqtt5/blob/main/UPSTREAM.md">UPSTREAM.md</a> lists the versions the main branch tracks.</p>
+<p>v1.3.0 implements MQTT Version 5.0 (OASIS Standard, 7 March 2019), is built with Go 1.26 and the <code>nats.go</code> v1.56.0 client, and is tested with an embedded <code>nats-server</code> v2.15.3. <a href="https://github.com/taumatix/natsmqtt5/blob/main/UPSTREAM.md">UPSTREAM.md</a> lists the versions the main branch tracks.</p>
 
     <nav class="pager" aria-label="Pages">
       <span><a href="/nats/">&larr; Working from NATS</a></span>

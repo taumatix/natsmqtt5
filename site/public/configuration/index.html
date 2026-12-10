@@ -161,8 +161,8 @@
 </tr>
 <tr>
 <td><code>-shared-qos2</code></td>
-<td><code>false</code></td>
-<td>Grant QoS 2 on shared subscriptions. Otherwise QoS 1 is granted.</td>
+<td><code>true</code></td>
+<td>Grant QoS 2 on shared subscriptions. With <code>false</code>, QoS 1 is granted.</td>
 </tr>
 </tbody>
 </table></div>
@@ -237,6 +237,11 @@
 <td>With <code>-durable-publish</code>, drop a client's retransmission from the queue</td>
 </tr>
 <tr>
+<td><code>-durable-publish-id-property</code></td>
+<td></td>
+<td>With <code>-durable-publish</code>, the name of a User Property that identifies a publish. A second copy with the same value from the same client is dropped from the queue.</td>
+</tr>
+<tr>
 <td><code>-reconnect-catch-up</code></td>
 <td><code>false</code></td>
 <td>After the broker reconnects to NATS, send connected clients what they missed</td>
@@ -280,7 +285,7 @@
 </tr>
 <tr>
 <td><code>-queue-plain-publishes</code></td>
-<td><code>false</code></td>
+<td><code>true</code></td>
 <td>Queue plain NATS publishes that carry an <code>Mqtt5-Qos</code> header of 1 or 2</td>
 </tr>
 </tbody>
@@ -331,7 +336,7 @@
 </tbody>
 </table></div>
 <h2 id="startup-errors">Startup errors</h2>
-<p>The broker exits with status 1. These are real messages from v1.2.2:</p>
+<p>The broker exits with status 1. These are real messages from v1.3.0:</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>

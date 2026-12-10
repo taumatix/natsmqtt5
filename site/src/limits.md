@@ -8,9 +8,9 @@ The [Eclipse Paho MQTT 5 interoperability suite](https://github.com/taumatix/nat
 - a Topic Alias on a topic shorter than 8 bytes (the broker aliases only longer ones);
 - one copy of a message for overlapping subscriptions (the broker sends one per subscription, which MQTT 5 allows).
 
-QoS 2 on shared subscriptions is granted as QoS 1 unless you set `-shared-qos2`.
+QoS 2 is granted on shared subscriptions; `-shared-qos2=false` grants QoS 1.
 
-## Known gaps in v1.2.2
+## Known gaps in v1.3.0
 
 Operations:
 
@@ -24,24 +24,15 @@ Operations:
 Delivery:
 
 - Without the offline queue, a client more than 2048 messages behind loses QoS 1 and 2 messages. `-close-behind-clients` disconnects it so that it knows.
-- A message published straight onto NATS is not queued ([Working from NATS](/nats/#publishing-from-nats)).
+- A message published straight onto NATS is queued only if it carries `Mqtt5-Qos: 1` or `2` ([Working from NATS](/nats/#publishing-from-nats)).
 - A resume reads everything queued since the client left, so a long absence on a busy broker takes longer.
 - A retained message cleared on one broker can be served briefly by another after a short NATS partition. `-retained-verify-interval` bounds this.
-- If reading the offline queue fails during a resume, the client gets nothing until it resumes again.
-- With `-reconnect-catch-up`, some losses with no disconnect event, such as a slow consumer, wait until the session next resumes.
-
-## Fixed but not yet released
-
-These are on the main branch and will be in the next release:
-
-- Sessions of a killed broker are released after about 30 s of silence, and expire on their own interval.
-- The queue replay and `-reconnect-catch-up` losses above, and the position of a restarted replay is saved.
-- A `-durable-publish-id-property` flag for deduplicating retried publishes.
+- If the offline queue cannot be read for 30 s during a resume, the client gets nothing from it until it resumes again.
 
 ## Versioning
 
-natsmqtt5 follows [semantic versioning](https://semver.org/). The command's flags, their environment variables, defaults and the image name are the interface. Changed defaults are listed in the [migration notes](https://github.com/taumatix/natsmqtt5/blob/main/MIGRATION.md); read them before a minor upgrade too, since the next release changes two ([Upgrading](/operate/#upgrading)).
+natsmqtt5 follows [semantic versioning](https://semver.org/). The command's flags, their environment variables, defaults and the image name are the interface. Changed defaults are listed in the [migration notes](https://github.com/taumatix/natsmqtt5/blob/main/MIGRATION.md); read them before a minor upgrade too, since v1.3.0 changed two ([Upgrading](/operate/#upgrading)).
 
 ## Built against
 
-v1.2.2 implements MQTT Version 5.0 (OASIS Standard, 7 March 2019), is built with Go 1.26 and the `nats.go` v1.55.0 client, and is tested with an embedded `nats-server` v2.15.2. [UPSTREAM.md](https://github.com/taumatix/natsmqtt5/blob/main/UPSTREAM.md) lists the versions the main branch tracks.
+v1.3.0 implements MQTT Version 5.0 (OASIS Standard, 7 March 2019), is built with Go 1.26 and the `nats.go` v1.56.0 client, and is tested with an embedded `nats-server` v2.15.3. [UPSTREAM.md](https://github.com/taumatix/natsmqtt5/blob/main/UPSTREAM.md) lists the versions the main branch tracks.

@@ -30,7 +30,7 @@ Nothing open. Every entry that was here is implemented; their records, with what
 # Decisions for a major version
 
 Nothing open. `SharedQoS2` and `QueuePlainPublishes` were the last two entries; both became the default in v1.3.0
-(2026-11-26, CHANGELOG [Unreleased], MIGRATION.md) without a major version, on the maintainer's decision that the
+(2026-11-26, CHANGELOG 1.3.0, MIGRATION.md) without a major version, on the maintainer's decision that the
 current adoption allows it. Each has a pin (`PinSharedQoS2`, `PinQueuePlainPublishes`) for the old behaviour.
 
 # Tier 3: SHOULD statements
@@ -42,7 +42,7 @@ NATS and is in the README, "Known limits". The records are below, under "Impleme
 
 ## Outbound topic aliases: what is still not measured
 
-**Blocked by:** a trial. A full table now admits a name on its second sighting (CHANGELOG [Unreleased]; measured
+**Blocked by:** a trial. A full table now admits a name on its second sighting (CHANGELOG 1.3.0; measured
 2026-11-01 in `outalias_measure_internal_test.go`: the skewed mix at a table of 8 saves 32% against 19%, a round robin
 over 40 names 6% against 0%, no mix or table sends more bytes than before). A seen-once set larger than 32 names did
 worse on the skewed mix (256: 26%).
@@ -424,7 +424,7 @@ and the outbound topic aliases.
 
 ## The v1.3.0 defaults: a mixed fleet, a cost and a slower failure
 
-`SharedQoS2` and `QueuePlainPublishes` became the default without a major version (CHANGELOG [Unreleased],
+`SharedQoS2` and `QueuePlainPublishes` became the default without a major version (CHANGELOG 1.3.0,
 MIGRATION.md). What that left, in the order it limits a deployment:
 
 1. **A rolling upgrade across the liveness subject. Blocked by:** nothing. A v1.2 broker answers liveness checks on
