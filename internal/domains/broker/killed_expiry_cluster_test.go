@@ -49,6 +49,18 @@ func TestClusterASessionReleasedFromACutOffBrokerIsDisconnectedThereAndResumedEl
 	require.True(t, ok, "expected a DISCONNECT, got %s", p.Type())
 	assert.Equal(t, packet.SessionTakenOver, d.ReasonCode, "[MQTT-3.1.4-3]")
 
+	// The healed server rejoining can unseat a stream leader, and the claim of
+	// the session waits for the election: seconds, which read's 5 s deadline
+	// does not allow for. A CONNECT that hangs still fails.
 	back := dialRaw(t, survivor)
-	assert.True(t, back.connect(rawConnect("ke-cut", 600)).SessionPresent, "[MQTT-3.1.2-23]")
+	started := time.Now()
+	back.send(rawConnect("ke-cut", 600))
+	require.NoError(t, back.nc.SetReadDeadline(time.Now().Add(60*time.Second)))
+	p, err = packet.Read(back.r, 0)
+	require.NoError(t, err, "no CONNACK from the surviving broker")
+	t.Logf("CONNACK %s after the heal", time.Since(started).Round(time.Millisecond))
+	ack, ok := p.(*packet.Connack)
+	require.True(t, ok, "expected a CONNACK, got %s", p.Type())
+	require.False(t, ack.ReasonCode.IsError(), "CONNACK refused with 0x%02X", byte(ack.ReasonCode))
+	assert.True(t, ack.SessionPresent, "[MQTT-3.1.2-23]")
 }
