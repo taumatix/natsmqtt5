@@ -364,6 +364,19 @@ twice (QoS 1 allows both).
 
 # Operations (not conformance)
 
+## The broker stops reconnecting to NATS after a few minutes without it
+
+**Blocked by:** nothing.
+
+**Symptom:** once NATS is back, the process is still up and the MQTT port still accepts clients, but the broker is
+no longer on NATS: a QoS 1 publish is refused with 0x83 ("the message could not be queued") and the log says
+`nats: connection closed`. Only a restart recovers it, and a TCP health check does not notice.
+**Trigger:** every NATS server unreachable for longer than nats.go's default budget, 60 attempts 2 s apart per
+server (about two minutes). `cmd/natsmqtt5` sets neither `nats.MaxReconnects` nor a closed handler.
+**Established:** 2026-12-10, v1.2.2 and `main` at 39c2154: broker against a local `nats-server` stopped for 180 s
+and restarted, then one QoS 1 publish. To fix: reconnect without limit (or exit when the connection closes), with a
+test that holds NATS down past the budget.
+
 ## The program cannot authenticate or authorize clients
 
 **Blocked by:** a decision on what the command offers (a password file, JWT, client certificates, SCRAM, or a
@@ -374,6 +387,19 @@ accepted and may take over any Client Identifier. The engine implements all thre
 SCRAM-SHA-256 in `auth/scram`) and `Broker.Reauthorize`; they could only be reached by embedding the Go packages,
 which stopped being offered when the broker became a program. Until the command configures them they are tested
 code that no deployment can run.
+
+## A restart puts the JetStream assets back to one replica
+
+**Blocked by:** nothing.
+
+**Symptom:** a stream raised with `nats stream edit --replicas 3` is back to 1 replica after the broker restarts,
+silently, so a deployment that believes it is replicated loses retained and queued messages with one server's disk.
+**Trigger:** any broker start. The command passes no replica count, and each asset is declared with
+`CreateOrUpdateStream` or `CreateOrUpdateKeyValue`, which applies the default over the operator's value.
+**Established:** 2026-12-10, v1.2.2 and `main` at 39c2154, on a local three-server cluster: `MQTT5_retained` and
+`MQTT5_queue` went 1, edited to 3, restart, 1. The key-value buckets are declared the same way (read in the code,
+not run). To fix: leave an existing asset's replica count alone unless a setting asks for one, and add the setting
+("Settings only an embedding application could change").
 
 ## Settings only an embedding application could change
 
