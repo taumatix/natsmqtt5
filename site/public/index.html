@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>natsmqtt5</title>
+  <meta name="description" content="natsmqtt5 is an MQTT 5 broker that uses the NATS server you already run to carry and store messages.">
+  <link rel="canonical" href="https://natsmqtt5.taumatix.dev/">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+  <meta property="og:title" content="natsmqtt5">
+  <meta property="og:description" content="natsmqtt5 is an MQTT 5 broker that uses the NATS server you already run to carry and store messages.">
+  <meta property="og:image" content="https://taumatix.dev/assets/og.png">
+  <meta property="og:url" content="https://natsmqtt5.taumatix.dev/">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="stylesheet" href="/assets/style.css">
+  <link rel="stylesheet" href="/assets/docs.css">
+</head>
+<body>
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="/">
+      <img src="/assets/logo.png" width="32" height="32" alt="">
+      natsmqtt5 <small>by Taumatix</small>
+    </a>
+    <nav class="nav" aria-label="Primary">
+      <a href="/get-started/">Get started</a>
+      <a href="/configuration/">Configuration</a>
+      <a href="/operate/">Operate</a>
+      <a href="https://taumatix.dev/">taumatix.dev</a>
+    </nav>
+    <div class="header-actions">
+      <a class="btn" href="https://github.com/taumatix/natsmqtt5">
+        <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
+        GitHub
+      </a>
+      <button class="btn icon-btn" id="theme" type="button" aria-label="Toggle colour theme">
+        <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 1a7 7 0 1 0 0 14V1z"/><circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+<main>
+<div class="hero">
+  <div class="wrap">
+    <div class="hero-copy">
+      <span class="eyebrow" data-repo="natsmqtt5"><span class="dot"></span> Stable &middot; <span data-version>latest release</span></span>
+      <h1>MQTT 5 on the NATS you <span class="grad">already run</span></h1>
+      <p class="lede">natsmqtt5 is a broker you run next to NATS. MQTT 5 clients connect to it; topics become NATS subjects, and JetStream holds retained messages, offline queues and sessions.</p>
+      <div class="hero-actions">
+        <a class="btn primary" href="/get-started/">Get started</a>
+        <a class="btn" href="https://github.com/taumatix/natsmqtt5">Source on GitHub</a>
+      </div>
+      <div class="install-chip mono"><span class="prompt">$</span> docker run -p 1883:1883 -e NATSMQTT5_NATS=nats://your-nats:4222 ghcr.io/taumatix/natsmqtt5</div>
+    </div>
+    <img class="hero-logo" src="/assets/logo.png" width="360" height="360" alt="Taumatix logo: a robot at the centre of a circuit, with language logos around it">
+  </div>
+</div>
+<section>
+  <div class="wrap content">
+<h2 id="what-it-is-for">What it is for</h2>
+<p><code>nats-server</code> speaks MQTT 3.1.1, and its maintainers have <a href="https://github.com/nats-io/nats-server/issues/3369">said they will not add MQTT 5</a>. If your devices need MQTT 5 and your backend already runs on NATS, natsmqtt5 sits between them as a NATS client.</p>
+<pre><code>MQTT 5 clients ──TCP, TLS or WebSocket──▶ natsmqtt5 ──▶ your NATS server
+</code></pre>
+<p>A message an MQTT client publishes on <code>sensors/7/temp</code> arrives on the NATS subject <code>mqtt.sensors.7.temp</code>. A NATS client that publishes on that subject reaches the MQTT subscribers of <code>sensors/7/temp</code>. The mapping is the one <code>nats-server</code> uses for its own MQTT support.</p>
+<h2 id="one-example">One example</h2>
+<p>With a broker running on <code>localhost</code> (<a href="/get-started/">Get started</a> takes three commands) and the Mosquitto clients installed, a session that is away still gets its QoS 1 messages:</p>
+<pre><code class="language-sh"># A client subscribes, asks the broker to keep its session for 600 s, and leaves.
+mosquitto_sub -V 5 -h localhost -i meter-1 -c -x 600 -q 1 -t 'alerts/#' -E
+
+# Something happens while it is away.
+mosquitto_pub -V 5 -h localhost -t alerts/boiler -m overheated -q 1
+
+# The client comes back.
+mosquitto_sub -V 5 -h localhost -i meter-1 -c -x 600 -q 1 -t 'alerts/#' -v -C 1
+</code></pre>
+<pre><code>alerts/boiler overheated
+</code></pre>
+<p>Add <code>-persistent-sessions</code> and the client may come back to a different broker, or to the same one after a restart.</p>
+<h2 id="read-before-you-deploy">Read before you deploy</h2>
+<ul>
+<li><strong>There is no authentication or authorization.</strong> Every client that can reach the port may publish, subscribe and take over another client's session. See <a href="/security/">Security</a>.</li>
+<li><strong>MQTT 5 only.</strong> A 3.1.1 client cannot connect.</li>
+<li><strong>A NATS outage longer than about two minutes needs a broker restart.</strong> See <a href="/operate/#nats-outages">NATS outages</a>.</li>
+<li>There is no clustering protocol of its own, no bridge to other MQTT brokers, no metrics endpoint and no configuration file.</li>
+</ul>
+<p>The rest of the gaps are on <a href="/limits/">Limits and conformance</a>. These pages describe v1.2.2.</p>
+  </div>
+</section>
+<section class="alt">
+  <div class="wrap">
+    <div class="section-head"><h2>Documentation</h2></div>
+    <div class="cards">
+      <article class="card"><div class="card-top"><h3><a href="/get-started/">Get started</a></h3></div><p>Start NATS and the broker, send a first message, and see it on the NATS side.</p></article>
+      <article class="card"><div class="card-top"><h3><a href="/configuration/">Configuration</a></h3></div><p>Every flag, environment variable, fixed limit and startup error.</p></article>
+      <article class="card"><div class="card-top"><h3><a href="/operate/">Operate</a></h3></div><p>NATS outages, several brokers, durability, WebSocket, JetStream storage and upgrades.</p></article>
+      <article class="card"><div class="card-top"><h3><a href="/security/">Security</a></h3></div><p>What the broker does not authenticate, TLS, and the NATS permissions it needs.</p></article>
+      <article class="card"><div class="card-top"><h3><a href="/nats/">Working from NATS</a></h3></div><p>How topics map to subjects, and how plain NATS clients publish and subscribe.</p></article>
+      <article class="card"><div class="card-top"><h3><a href="/limits/">Limits and conformance</a></h3></div><p>Known gaps in v1.2.2, MQTT 5 coverage, versioning and upstream versions.</p></article>
+      </div>
+  </div>
+</section>
+</main>
+<footer class="site-footer">
+  <div class="wrap">
+    <div>&copy; 2026 Taumatix. Apache-2.0. Not affiliated with the NATS project, Synadia or OASIS.</div>
+    <nav aria-label="Footer">
+      <a href="https://github.com/taumatix/natsmqtt5">Source</a>
+      <a href="https://github.com/taumatix/natsmqtt5/blob/main/CHANGELOG.md">Changelog</a>
+      <a href="https://github.com/taumatix/natsmqtt5/blob/main/UPSTREAM.md">Upstream pins</a>
+      <a href="https://github.com/taumatix/natsmqtt5/blob/main/ROADMAP.md">Roadmap</a>
+      <a href="https://taumatix.dev/">taumatix.dev</a>
+    </nav>
+  </div>
+</footer>
+<script src="/assets/site.js"></script>
+<script src="/assets/docs.js"></script>
+</body>
+</html>

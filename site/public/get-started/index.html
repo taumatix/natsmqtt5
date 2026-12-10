@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Get started | natsmqtt5</title>
+  <meta name="description" content="Start NATS and the broker, send a first message, and see it on the NATS side.">
+  <link rel="canonical" href="https://natsmqtt5.taumatix.dev/get-started/">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+  <meta property="og:title" content="natsmqtt5">
+  <meta property="og:description" content="natsmqtt5 is an MQTT 5 broker that uses the NATS server you already run to carry and store messages.">
+  <meta property="og:image" content="https://taumatix.dev/assets/og.png">
+  <meta property="og:url" content="https://natsmqtt5.taumatix.dev/get-started/">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="stylesheet" href="/assets/style.css">
+  <link rel="stylesheet" href="/assets/docs.css">
+</head>
+<body>
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="/">
+      <img src="/assets/logo.png" width="32" height="32" alt="">
+      natsmqtt5 <small>by Taumatix</small>
+    </a>
+    <nav class="nav" aria-label="Primary">
+      <a href="/get-started/">Get started</a>
+      <a href="/configuration/">Configuration</a>
+      <a href="/operate/">Operate</a>
+      <a href="https://taumatix.dev/">taumatix.dev</a>
+    </nav>
+    <div class="header-actions">
+      <a class="btn" href="https://github.com/taumatix/natsmqtt5">
+        <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
+        GitHub
+      </a>
+      <button class="btn icon-btn" id="theme" type="button" aria-label="Toggle colour theme">
+        <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 1a7 7 0 1 0 0 14V1z"/><circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+<main>
+<div class="wrap docs">
+  <aside class="side">
+    <details open>
+      <summary>Documentation</summary>
+      <ul>
+        <li><a href="/">Overview</a></li>
+        <li><a href="/get-started/" aria-current="page">Get started</a></li>
+        <li><a href="/configuration/">Configuration</a></li>
+        <li><a href="/operate/">Operate</a></li>
+        <li><a href="/security/">Security</a></li>
+        <li><a href="/nats/">Working from NATS</a></li>
+        <li><a href="/limits/">Limits and conformance</a></li>
+        </ul>
+    </details>
+  </aside>
+  <article class="content">
+    <h1>Get started</h1>
+    <nav class="toc" aria-label="On this page"><a href="#what-you-need">What you need</a><a href="#start-nats-and-the-broker">Start NATS and the broker</a><a href="#send-a-message">Send a message</a><a href="#see-it-from-nats">See it from NATS</a><a href="#with-docker-compose">With Docker Compose</a><a href="#without-docker">Without Docker</a></nav>
+    <h2 id="what-you-need">What you need</h2>
+<p>Docker. For the NATS-side steps, also the <a href="https://github.com/nats-io/natscli"><code>nats</code> command-line tool</a>.</p>
+<p>To use a NATS server you already have, it needs JetStream enabled, or the broker needs <code>-no-retained</code> (see <a href="/operate/#without-jetstream">Without JetStream</a>).</p>
+<h2 id="start-nats-and-the-broker">Start NATS and the broker</h2>
+<pre><code class="language-sh">docker network create mqtt
+docker run -d --name nats --network mqtt -p 4222:4222 nats:2-alpine -js
+docker run -d --name broker --network mqtt -p 1883:1883 \
+  -e NATSMQTT5_NATS=nats://nats:4222 \
+  ghcr.io/taumatix/natsmqtt5:v1.2.2
+</code></pre>
+<p><code>docker logs broker</code> shows the broker listening:</p>
+<pre><code>time=2026-12-10T18:48:55.806Z level=INFO msg=starting version=v1.2.2 listen=:1883 nats=...
+time=2026-12-10T18:48:55.806Z level=INFO msg=&quot;mqtt broker listening&quot; addr=[::]:1883 nats=... subject_prefix=mqtt
+</code></pre>
+<h2 id="send-a-message">Send a message</h2>
+<p>Subscribe in one terminal, using the Mosquitto clients from their image:</p>
+<pre><code class="language-sh">docker run --rm --network mqtt eclipse-mosquitto:2 \
+  mosquitto_sub -V 5 -h broker -t 'sensors/#' -v
+</code></pre>
+<p>Publish from another:</p>
+<pre><code class="language-sh">docker run --rm --network mqtt eclipse-mosquitto:2 \
+  mosquitto_pub -V 5 -h broker -t sensors/7/temp -m 21.5
+</code></pre>
+<p>The subscriber prints:</p>
+<pre><code>sensors/7/temp 21.5
+</code></pre>
+<h2 id="see-it-from-nats">See it from NATS</h2>
+<p>With the subscriber still running, publish on the NATS side:</p>
+<pre><code class="language-sh">nats pub mqtt.sensors.7.temp 19.0
+</code></pre>
+<p>The MQTT subscriber prints <code>sensors/7/temp 19.0</code>. In the other direction, <code>nats sub 'mqtt.sensors.&gt;'</code> receives what MQTT clients publish.</p>
+<p>Clean up with <code>docker rm -f broker nats &amp;&amp; docker network rm mqtt</code>.</p>
+<h2 id="with-docker-compose">With Docker Compose</h2>
+<p>The repository has a <code>compose.yaml</code> that starts the same pair, with the JetStream data in a volume:</p>
+<pre><code class="language-sh">curl -O https://raw.githubusercontent.com/taumatix/natsmqtt5/v1.2.2/compose.yaml
+docker compose up -d
+</code></pre>
+<h2 id="without-docker">Without Docker</h2>
+<p>With Go 1.26 or newer:</p>
+<pre><code class="language-sh">go install github.com/taumatix/natsmqtt5/cmd/natsmqtt5@v1.2.2
+natsmqtt5 -nats nats://localhost:4222 -listen :1883
+</code></pre>
+<p>Next: <a href="/configuration/">Configuration</a>, and <a href="/security/">Security</a> before you expose the port.</p>
+
+    <nav class="pager" aria-label="Pages">
+      <span></span>
+      <span><a href="/configuration/">Configuration &rarr;</a></span>
+    </nav>
+  </article>
+</div>
+</main>
+<footer class="site-footer">
+  <div class="wrap">
+    <div>&copy; 2026 Taumatix. Apache-2.0. Not affiliated with the NATS project, Synadia or OASIS.</div>
+    <nav aria-label="Footer">
+      <a href="https://github.com/taumatix/natsmqtt5">Source</a>
+      <a href="https://github.com/taumatix/natsmqtt5/blob/main/CHANGELOG.md">Changelog</a>
+      <a href="https://github.com/taumatix/natsmqtt5/blob/main/UPSTREAM.md">Upstream pins</a>
+      <a href="https://github.com/taumatix/natsmqtt5/blob/main/ROADMAP.md">Roadmap</a>
+      <a href="https://taumatix.dev/">taumatix.dev</a>
+    </nav>
+  </div>
+</footer>
+<script src="/assets/site.js"></script>
+<script src="/assets/docs.js"></script>
+</body>
+</html>

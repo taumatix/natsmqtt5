@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Limits and conformance | natsmqtt5</title>
+  <meta name="description" content="Known gaps in v1.2.2, MQTT 5 coverage, versioning and upstream versions.">
+  <link rel="canonical" href="https://natsmqtt5.taumatix.dev/limits/">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+  <meta property="og:title" content="natsmqtt5">
+  <meta property="og:description" content="natsmqtt5 is an MQTT 5 broker that uses the NATS server you already run to carry and store messages.">
+  <meta property="og:image" content="https://taumatix.dev/assets/og.png">
+  <meta property="og:url" content="https://natsmqtt5.taumatix.dev/limits/">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="stylesheet" href="/assets/style.css">
+  <link rel="stylesheet" href="/assets/docs.css">
+</head>
+<body>
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="/">
+      <img src="/assets/logo.png" width="32" height="32" alt="">
+      natsmqtt5 <small>by Taumatix</small>
+    </a>
+    <nav class="nav" aria-label="Primary">
+      <a href="/get-started/">Get started</a>
+      <a href="/configuration/">Configuration</a>
+      <a href="/operate/">Operate</a>
+      <a href="https://taumatix.dev/">taumatix.dev</a>
+    </nav>
+    <div class="header-actions">
+      <a class="btn" href="https://github.com/taumatix/natsmqtt5">
+        <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
+        GitHub
+      </a>
+      <button class="btn icon-btn" id="theme" type="button" aria-label="Toggle colour theme">
+        <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 1a7 7 0 1 0 0 14V1z"/><circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+<main>
+<div class="wrap docs">
+  <aside class="side">
+    <details open>
+      <summary>Documentation</summary>
+      <ul>
+        <li><a href="/">Overview</a></li>
+        <li><a href="/get-started/">Get started</a></li>
+        <li><a href="/configuration/">Configuration</a></li>
+        <li><a href="/operate/">Operate</a></li>
+        <li><a href="/security/">Security</a></li>
+        <li><a href="/nats/">Working from NATS</a></li>
+        <li><a href="/limits/" aria-current="page">Limits and conformance</a></li>
+        </ul>
+    </details>
+  </aside>
+  <article class="content">
+    <h1>Limits and conformance</h1>
+    <nav class="toc" aria-label="On this page"><a href="#mqtt-5-coverage">MQTT 5 coverage</a><a href="#known-gaps-in-v122">Known gaps in v1.2.2</a><a href="#fixed-but-not-yet-released">Fixed but not yet released</a><a href="#versioning">Versioning</a><a href="#built-against">Built against</a></nav>
+    <h2 id="mqtt-5-coverage">MQTT 5 coverage</h2>
+<p>All fifteen control packet types are handled. The repository has a <a href="https://github.com/taumatix/natsmqtt5/blob/main/CONFORMANCE.md">statement-by-statement review</a> of the specification's 252 numbered conformance statements, with the tests that cite each one. It lists no statement as violated. It is the project's own review, so also look at the outside check.</p>
+<p>The <a href="https://github.com/taumatix/natsmqtt5/blob/main/conformance/PAHO.md">Eclipse Paho MQTT 5 interoperability suite</a> has 27 tests; 24 pass in at least one of three broker configurations. The other three expect behaviour this setup does not have:</p>
+<ul>
+<li>a subscription the broker is configured to refuse (the command has no deny list);</li>
+<li>a Topic Alias on a topic shorter than 8 bytes (the broker aliases only longer ones);</li>
+<li>one copy of a message for overlapping subscriptions (the broker sends one per subscription, which MQTT 5 allows).</li>
+</ul>
+<p>QoS 2 on shared subscriptions is granted as QoS 1 unless you set <code>-shared-qos2</code>.</p>
+<h2 id="known-gaps-in-v122">Known gaps in v1.2.2</h2>
+<p>Operations:</p>
+<ul>
+<li>No authentication or authorization (<a href="/security/">Security</a>).</li>
+<li>Stops reconnecting to NATS after a long outage (<a href="/operate/#nats-outages">NATS outages</a>).</li>
+<li>JetStream assets are created with one replica, and a restart undoes a higher count (<a href="/operate/#jetstream-storage">JetStream storage</a>).</li>
+<li>No metrics or health endpoint.</li>
+<li>No certificate reload and no WebSocket origin setting.</li>
+<li>The <a href="/configuration/#fixed-limits">fixed limits</a>, including a one-hour cap on session expiry.</li>
+</ul>
+<p>Delivery:</p>
+<ul>
+<li>Without the offline queue, a client more than 2048 messages behind loses QoS 1 and 2 messages. <code>-close-behind-clients</code> disconnects it so that it knows.</li>
+<li>A message published straight onto NATS is not queued (<a href="/nats/#publishing-from-nats">Working from NATS</a>).</li>
+<li>A resume reads everything queued since the client left, so a long absence on a busy broker takes longer.</li>
+<li>A retained message cleared on one broker can be served briefly by another after a short NATS partition. <code>-retained-verify-interval</code> bounds this.</li>
+<li>If reading the offline queue fails during a resume, the client gets nothing until it resumes again.</li>
+<li>With <code>-reconnect-catch-up</code>, some losses with no disconnect event, such as a slow consumer, wait until the session next resumes.</li>
+</ul>
+<h2 id="fixed-but-not-yet-released">Fixed but not yet released</h2>
+<p>These are on the main branch and will be in the next release:</p>
+<ul>
+<li>Sessions of a killed broker are released after about 30 s of silence, and expire on their own interval.</li>
+<li>The queue replay and <code>-reconnect-catch-up</code> losses above, and the position of a restarted replay is saved.</li>
+<li>A <code>-durable-publish-id-property</code> flag for deduplicating retried publishes.</li>
+</ul>
+<h2 id="versioning">Versioning</h2>
+<p>natsmqtt5 follows <a href="https://semver.org/">semantic versioning</a>. The command's flags, their environment variables, defaults and the image name are the interface. Changed defaults are listed in the <a href="https://github.com/taumatix/natsmqtt5/blob/main/MIGRATION.md">migration notes</a>; read them before a minor upgrade too, since the next release changes two (<a href="/operate/#upgrading">Upgrading</a>).</p>
+<h2 id="built-against">Built against</h2>
+<p>v1.2.2 implements MQTT Version 5.0 (OASIS Standard, 7 March 2019), is built with Go 1.26 and the <code>nats.go</code> v1.55.0 client, and is tested with an embedded <code>nats-server</code> v2.15.2. <a href="https://github.com/taumatix/natsmqtt5/blob/main/UPSTREAM.md">UPSTREAM.md</a> lists the versions the main branch tracks.</p>
+
+    <nav class="pager" aria-label="Pages">
+      <span><a href="/nats/">&larr; Working from NATS</a></span>
+      <span></span>
+    </nav>
+  </article>
+</div>
+</main>
+<footer class="site-footer">
+  <div class="wrap">
+    <div>&copy; 2026 Taumatix. Apache-2.0. Not affiliated with the NATS project, Synadia or OASIS.</div>
+    <nav aria-label="Footer">
+      <a href="https://github.com/taumatix/natsmqtt5">Source</a>
+      <a href="https://github.com/taumatix/natsmqtt5/blob/main/CHANGELOG.md">Changelog</a>
+      <a href="https://github.com/taumatix/natsmqtt5/blob/main/UPSTREAM.md">Upstream pins</a>
+      <a href="https://github.com/taumatix/natsmqtt5/blob/main/ROADMAP.md">Roadmap</a>
+      <a href="https://taumatix.dev/">taumatix.dev</a>
+    </nav>
+  </div>
+</footer>
+<script src="/assets/site.js"></script>
+<script src="/assets/docs.js"></script>
+</body>
+</html>
