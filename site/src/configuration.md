@@ -28,7 +28,7 @@ In the container image, pass flags after the image name or set variables with `-
 | `-restrict-dollar-topics` | `true` | Refuse topics starting with `$`, except `$share/` subscriptions |
 | `-escape-nats-wildcards` | `false` | Accept topics containing `*`, `>`, spaces and other whitespace. See [topic names](/nats/#topic-names). |
 | `-outbound-topic-aliases` | `true` | Send Topic Aliases to clients that offer a Topic Alias Maximum |
-| `-shared-qos2` | `false` | Grant QoS 2 on shared subscriptions. Otherwise QoS 1 is granted. |
+| `-shared-qos2` | `true` | Grant QoS 2 on shared subscriptions. With `false`, QoS 1 is granted. |
 
 ## Storage, sessions and delivery
 
@@ -46,6 +46,7 @@ In the container image, pass flags after the image name or set variables with `-
 | `-close-behind-clients` | `false` | Without the queue, disconnect a client that falls 2048 messages behind, with reason `0x97` |
 | `-durable-publish` | `false` | Acknowledge QoS 1 and 2 only once the message is stored and routed. See [durability](/operate/#durability). |
 | `-durable-publish-dedupe` | `false` | With `-durable-publish`, drop a client's retransmission from the queue |
+| `-durable-publish-id-property` | | With `-durable-publish`, the name of a User Property that identifies a publish. A second copy with the same value from the same client is dropped from the queue. |
 | `-reconnect-catch-up` | `false` | After the broker reconnects to NATS, send connected clients what they missed |
 | `-durable-wills` | `true` | Keep Wills in JetStream so a surviving broker publishes those of a dead one |
 | `-will-check-interval` | `0` (5 s) | How often to look for Wills of dead brokers |
@@ -57,7 +58,7 @@ In the container image, pass flags after the image name or set variables with `-
 | Flag | Default | Effect |
 |---|---|---|
 | `-nats-ingest` | `false` | Accept publishes on `<subject-prefix>.$ingest.<subject>` and treat them as MQTT publishes |
-| `-queue-plain-publishes` | `false` | Queue plain NATS publishes that carry an `Mqtt5-Qos` header of 1 or 2 |
+| `-queue-plain-publishes` | `true` | Queue plain NATS publishes that carry an `Mqtt5-Qos` header of 1 or 2 |
 
 `-version` prints the version and exits.
 
@@ -78,7 +79,7 @@ The command has no flag for these.
 
 ## Startup errors
 
-The broker exits with status 1. These are real messages from v1.2.2:
+The broker exits with status 1. These are real messages from v1.3.0:
 
 | Message ends with | Cause |
 |---|---|

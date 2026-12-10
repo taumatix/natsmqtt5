@@ -1,43 +1,43 @@
 # Migrating from v1.2 to v1.3.0
 
-v1.3.0 turns two opt-in options on by default. The module path is unchanged and no exported
-identifier was removed, but a deployment that left both unset sees different behaviour, so read this
-before upgrading. Both were opt-in since v1.2.0.
+v1.3.0 turns two flags on by default, both opt-in since v1.2.0. A deployment that set neither
+behaves differently after the upgrade.
 
-| Option | v1.2 default | v1.3.0 default | Keep the old behaviour with |
+| Flag | Environment | v1.2 default | v1.3.0 default |
 |---|---|---|---|
-| QoS 2 on shared subscriptions | off (QoS 1 granted) | on | `Options.PinSharedQoS2: natsmqtt5.Ptr(false)`, `-shared-qos2=false` |
-| Queueing plain NATS publishes | off | on | `Options.PinQueuePlainPublishes: natsmqtt5.Ptr(false)`, `-queue-plain-publishes=false` |
+| `-shared-qos2` | `NATSMQTT5_SHARED_QOS2` | `false` (QoS 1 granted) | `true` |
+| `-queue-plain-publishes` | `NATSMQTT5_QUEUE_PLAIN_PUBLISHES` | `false` | `true` |
 
-A pin beats the plain option (`SharedQoS2`, `QueuePlainPublishes`) when both are set. Because the
-defaults are now on, the plain bools can no longer say "off": a Go program that left one out to mean
-off must use the pin. The binary reads `NATSMQTT5_SHARED_QOS2` and `NATSMQTT5_QUEUE_PLAIN_PUBLISHES`;
-a variable or flag set either way pins.
+Set a flag or its variable to `false` to keep the v1.2 behaviour.
 
-**What changes with `SharedQoS2` on.** A QoS 2 request on a `$share/` filter is granted QoS 2 in the
+v1.3.0 also removes the Go packages. A program that imports `github.com/taumatix/natsmqtt5`, or its
+`packet`, `topic` or `scram` packages, should stay on v1.2.2.
+
+**What changes with `-shared-qos2` on.** A QoS 2 request on a `$share/` filter is granted QoS 2 in the
 SUBACK, not QoS 1, and members are sent QoS 2 through the four-step exchange. A shared QoS 1 message
-held for a dead session stays held until `SharedHoldLimit` instead of going back to the group after
-the AckWait. With `PersistentSessions` the brokers read the session records every AckWait/3.
+held for a dead session stays held for as long as that session lasts instead of going back to the
+group after the AckWait. With `-persistent-sessions` the brokers read the session records every 10 s.
 
-**What changes with `QueuePlainPublishes` on.**
+**What changes with `-queue-plain-publishes` on.**
 
 - A plain NATS subscriber sees a queued message twice: the original without `Mqtt5-Msg-Id`, then the
   broker's copy with one.
 - The broker liveness subject moves from `<prefix>.$broker.<id>.ping` to `<prefix>$broker.<id>.ping`.
-  NATS permissions must allow the new subject.
+  Restricted NATS permissions must allow `<prefix>$broker.>` for both publish and subscribe. Without
+  it, brokers with durable Wills (the default) close their clients' connections.
 - **Rolling upgrades.** Brokers on the two sides of this change do not see each other's liveness
-  pings. With `DurableWills` or `PersistentSessions`, a v1.2 broker and a v1.3 broker sharing a
-  bucket take each other's sessions and Wills for dead. Either upgrade with
-  `PinQueuePlainPublishes: Ptr(false)` on every broker first and unpin after the fleet is on v1.3.0,
-  or stop the old brokers before starting the new ones.
-- Brokers sharing a `SubjectPrefix` must agree on the setting.
+  pings. With durable Wills or persistent sessions, a v1.2 broker and a v1.3 broker sharing a bucket
+  take each other's sessions and Wills for dead.
+- Brokers sharing a `-subject-prefix` must agree on the setting.
 
 ## Checklist before you upgrade
 
-1. On v1.2, pin both options to what you run today.
-2. Upgrade to v1.3.0; nothing should change.
-3. Unpin one option at a time when you want the new behaviour (the whole fleet at once for
-   `QueuePlainPublishes`).
+1. If the broker's NATS user has restricted permissions, add `<prefix>$broker.>` to its publish and
+   subscribe lists.
+2. On v1.2, set both flags to what you run today.
+3. Upgrade to v1.3.0. Both settings behave as before.
+4. Turn the flags on when you want the new behaviour. With durable Wills or persistent sessions,
+   stop every broker before starting them with `-queue-plain-publishes` on.
 
 # Migrating from v0.x to v1.0.0
 

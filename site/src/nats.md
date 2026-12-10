@@ -28,7 +28,9 @@ A plain publish reaches connected MQTT subscribers. Without headers it arrives a
 nats pub mqtt.sensors.7.temp 21.5
 ```
 
-It is not stored: a client that is away never gets it, even with an `Mqtt5-Qos: 1` header, and it does not become a retained message.
+Without an `Mqtt5-Qos` header of 1 or 2 it is not stored, so a client that is away never gets it. It does not become a retained message.
+
+With that header, a broker queues it (`-queue-plain-publishes`, on by default). Plain NATS subscribers then see the message twice, the second copy with an `Mqtt5-Msg-Id` header, and nothing tells the publisher about a refusal. All brokers must agree on the setting.
 
 ## Publishing with QoS, through a broker
 
@@ -46,8 +48,6 @@ Mqtt5-Queue-Seq: 7
 ```
 
 A refused message gets an `Mqtt5-Ingest-Error` header with the reason. NATS permissions on `mqtt.$ingest.>` decide who may use it.
-
-If publishers cannot change subject, `-queue-plain-publishes` queues ordinary publishes that carry `Mqtt5-Qos: 1` or `2`. Plain NATS subscribers then see each of those messages twice, the second copy with an `Mqtt5-Msg-Id` header, and nothing tells the publisher about a refusal. All brokers must agree on the setting.
 
 ## Topic names
 

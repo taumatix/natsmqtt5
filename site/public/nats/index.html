@@ -107,7 +107,8 @@
 <p>A plain publish reaches connected MQTT subscribers. Without headers it arrives as QoS 0 with no properties:</p>
 <pre><code class="language-sh">nats pub mqtt.sensors.7.temp 21.5
 </code></pre>
-<p>It is not stored: a client that is away never gets it, even with an <code>Mqtt5-Qos: 1</code> header, and it does not become a retained message.</p>
+<p>Without an <code>Mqtt5-Qos</code> header of 1 or 2 it is not stored, so a client that is away never gets it. It does not become a retained message.</p>
+<p>With that header, a broker queues it (<code>-queue-plain-publishes</code>, on by default). Plain NATS subscribers then see the message twice, the second copy with an <code>Mqtt5-Msg-Id</code> header, and nothing tells the publisher about a refusal. All brokers must agree on the setting.</p>
 <h2 id="publishing-with-qos-through-a-broker">Publishing with QoS, through a broker</h2>
 <p>Start the brokers with <code>-nats-ingest</code> and publish on the <code>$ingest</code> subject. One broker handles the message as an MQTT publish, with queueing and retention:</p>
 <pre><code class="language-sh">nats request 'mqtt.$ingest.sensors.7.temp' 21.5 -H 'Mqtt5-Qos: 1'
@@ -117,7 +118,6 @@
 Mqtt5-Queue-Seq: 7
 </code></pre>
 <p>A refused message gets an <code>Mqtt5-Ingest-Error</code> header with the reason. NATS permissions on <code>mqtt.$ingest.&gt;</code> decide who may use it.</p>
-<p>If publishers cannot change subject, <code>-queue-plain-publishes</code> queues ordinary publishes that carry <code>Mqtt5-Qos: 1</code> or <code>2</code>. Plain NATS subscribers then see each of those messages twice, the second copy with an <code>Mqtt5-Msg-Id</code> header, and nothing tells the publisher about a refusal. All brokers must agree on the setting.</p>
 <h2 id="topic-names">Topic names</h2>
 <p>By default, a topic containing a space, a tab, <code>*</code>, <code>&gt;</code> or <code>DEL</code> is refused with Topic Name invalid (<code>0x90</code>), because a NATS subject cannot carry it safely:</p>
 <pre><code>Warning: Publish 1 failed: Topic Name invalid.

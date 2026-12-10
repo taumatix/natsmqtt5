@@ -12,9 +12,9 @@ at the NATS cluster you already run instead of deploying a second message bus.
 
 [issue3369]: https://github.com/nats-io/nats-server/issues/3369
 
-> **Built against:** MQTT 5.0 (OASIS, 2019-03-07). The latest release, v1.2.2, is built with `nats.go`
-> v1.55.0 and tested against `nats-server` v2.15.2; [UPSTREAM.md](UPSTREAM.md) has what `main` tracks.
-> This README describes `main`, and marks what v1.2.2 does not have as *not yet released*.
+> **Built against:** MQTT 5.0 (OASIS, 2019-03-07). The latest release, v1.3.0, is built with `nats.go`
+> v1.56.0 and tested against `nats-server` v2.15.3; [UPSTREAM.md](UPSTREAM.md) has what `main` tracks.
+> Since v1.3.0 natsmqtt5 is only a program; code that imports its Go packages stays on v1.2.2.
 > Since v0.9.1 this
 > module needs **Go 1.26** ([#11](https://github.com/taumatix/natsmqtt5/issues/11)). Go 1.25 left
 > upstream security support on 2026-08-19, and both NATS releases declare `go 1.26.0`. Holding the
@@ -67,11 +67,11 @@ As a container, against a NATS server you already run:
 ```sh
 docker run --rm -p 1883:1883 \
   -e NATSMQTT5_NATS=nats://your-nats-server:4222 \
-  ghcr.io/taumatix/natsmqtt5:v1.2.2
+  ghcr.io/taumatix/natsmqtt5:v1.3.0
 ```
 
 Images are published for `linux/amd64` and `linux/arm64` on every release, as
-`:v1.2.2`, `:1.2.2`, `:1.2` and `:latest`. They are built from
+`:v1.3.0`, `:1.3.0`, `:1.3` and `:latest`. They are built from
 [distroless/static][distroless], so there is no shell and no package manager in
 them, and the broker runs as a non-root user.
 
@@ -79,7 +79,7 @@ If you have no NATS server yet, [compose.yaml](compose.yaml) starts one with
 JetStream enabled and the broker in front of it:
 
 ```sh
-curl -O https://raw.githubusercontent.com/taumatix/natsmqtt5/v1.2.2/compose.yaml
+curl -O https://raw.githubusercontent.com/taumatix/natsmqtt5/v1.3.0/compose.yaml
 docker compose up -d
 mosquitto_pub -V 5 -h localhost -p 1883 -t sensors/7/temp -m 21.5
 ```
@@ -87,14 +87,14 @@ mosquitto_pub -V 5 -h localhost -p 1883 -t sensors/7/temp -m 21.5
 Every flag has an environment variable twin: upper-case, `-` becomes `_`,
 behind a `NATSMQTT5_` prefix, so `-subject-prefix` is
 `NATSMQTT5_SUBJECT_PREFIX`. An explicit flag beats the environment. Run
-`docker run --rm ghcr.io/taumatix/natsmqtt5:v1.2.2 -h` for the full list.
+`docker run --rm ghcr.io/taumatix/natsmqtt5:v1.3.0 -h` for the full list.
 
 [distroless]: https://github.com/GoogleContainerTools/distroless
 
 As a binary:
 
 ```sh
-go install github.com/taumatix/natsmqtt5/cmd/natsmqtt5@v1.2.2
+go install github.com/taumatix/natsmqtt5/cmd/natsmqtt5@v1.3.0
 natsmqtt5 -nats nats://localhost:4222 -listen :1883
 ```
 
@@ -215,7 +215,7 @@ What it costs and what it does not cover yet:
   everything) replays from the release itself rather than a moment before it,
   because going back further could deliver a QoS 2 message twice; a message
   caught in the moments the connection went down can be lost that way. And a
-  broker killed outright never releases its sessions, so a connected session
+  broker killed outright cannot release its sessions itself, so a connected session
   writes its replay position to its record while it moves, once per
   checkpoint interval (`-session-checkpoint-interval`,
   `NATSMQTT5_SESSION_CHECKPOINT_INTERVAL`; one second by default, negative turns
@@ -232,8 +232,9 @@ What it costs and what it does not cover yet:
   record written before it existed, the replay is everything the queue still
   holds, up to `-offline-queue-max-age`. The cost is one key-value write per
   interval for each client that received or was sent something in it.
-- A message published straight onto NATS rather than through a broker is not
-  queued ([ROADMAP.md](ROADMAP.md)).
+- A message published straight onto NATS rather than through a broker is queued
+  only if it carries an `Mqtt5-Qos` header of 1 or 2
+  ([Queueing plain NATS publishes](#queueing-plain-nats-publishes)).
 - A resume reads everything queued since the client left and matches it in the
   broker, so a long absence on a busy broker takes longer to catch up.
 
@@ -283,7 +284,7 @@ a refusal can leave a second queue copy; `-durable-publish-dedupe`
 stream drops the retransmission (same packet identifier, DUP set, same topic and payload) inside its
 duplicate window, 2 minutes unless you changed the stream's. The live copy is still sent again. QoS 0 is not covered.
 A client that cannot rely on that (it retries under a new packet identifier, without DUP, or after a Clean Start) can name
-its own id (not yet released): `-durable-publish-id-property`
+its own id: `-durable-publish-id-property`
 (`NATSMQTT5_DURABLE_PUBLISH_ID_PROPERTY`) is the name of a User Property whose value, together with the client
 identifier, becomes the `Nats-Msg-Id`. One value per message: a second message under a value still inside the window is
 dropped from the queue. Nor are Wills: a Will goes through
@@ -308,10 +309,11 @@ what was stored after it was made. Off by default; an error with `-no-offline-qu
 It costs one read of the queue stream per connected session after each reconnect, filtered to the
 session's subjects. It also catches up after a route between NATS servers drops while both brokers stay
 connected: the broker watches the server list its connection learns from the server, and a change
-starts the same hold and catch-up. Known limits: it does not see a route the server has not yet
-noticed is dead (set `ping_interval` on the servers to shorten that) or a flap shorter than 200 ms;
-and it does not see messages published straight onto a live subject, which have no
-queue copy (publish them through `-nats-ingest` instead; [ROADMAP.md](ROADMAP.md)).
+starts the same hold and catch-up. A loss that raises no event, such as a route the server has not
+yet noticed is dead or a flap shorter than 200 ms, is found by a scan of each connection's replay
+cursor every 30 s and sent once it is 30 s old, at the cost of one stream read per connected session
+each time. It does not cover a message with no queue copy, such as one published straight onto a
+live subject without an `Mqtt5-Qos` header of 1 or 2.
 
 ## How MQTT maps onto NATS
 
@@ -342,9 +344,9 @@ no properties, which is what makes plain `nats pub` reach MQTT subscribers.
 
 A message a plain NATS client publishes on a live subject, `<prefix>.<subject>`, with an
 `Mqtt5-Qos` header of 1 or 2 is queued when `-queue-plain-publishes`
-(`NATSMQTT5_QUEUE_PLAIN_PUBLISHES=true`) is on, which it is by default on `main` (not yet released; in v1.2.2 it is off by default)
-(`-queue-plain-publishes=false` or `NATSMQTT5_QUEUE_PLAIN_PUBLISHES=false` turns it off, and
-then nothing below applies). Every broker with an offline queue leaves the first copy to plain NATS
+(`NATSMQTT5_QUEUE_PLAIN_PUBLISHES`) is on, which it is by default since v1.3.0.
+`-queue-plain-publishes=false` or `NATSMQTT5_QUEUE_PLAIN_PUBLISHES=false` turns it off, and
+then nothing below applies. Every broker with an offline queue leaves the first copy to plain NATS
 subscribers and one broker, chosen by a NATS queue group on `<prefix>.>`, handles it as it handles an
 ingest message (below): the queue copy is stored and the live copy is published again with
 `Mqtt5-Msg-Id` and `Mqtt5-Queue-Seq`, which is the copy MQTT sessions are delivered. A session that
@@ -353,7 +355,7 @@ client is connected.
 
     nats pub 'mqtt.sensors.7.temp' 21.5 -H 'Mqtt5-Qos: 1'
 
-What to know before turning it on:
+What it does to a deployment:
 
 - A plain NATS **subscriber** sees such a message twice: the original (no `Mqtt5-Msg-Id`) and the
   broker's copy (with one). Filter on the header. A message with no `Mqtt5-Qos`, QoS 0, a subject
@@ -362,10 +364,11 @@ What to know before turning it on:
   `-max-qos`) at WARN, and the message is then dropped for MQTT sessions. Use `-nats-ingest` to be told.
 - The broker liveness subject moves from `<prefix>.$broker.<id>.ping` to `<prefix>$broker.<id>.ping`,
   out of reach of the subscription on `<prefix>.>`; a dead broker would otherwise answer a liveness
-  request with a timeout instead of "no responders". **Restricted NATS permissions must allow the new
-  subject**, and with `-durable-wills` or `-persistent-sessions` every broker of the fleet must have the
-  same value, or a broker cannot see the others' pings. With the option off the subject is the one
-  v1.1.0 used, so a mixed v1.1/v1.2 fleet works.
+  request with a timeout instead of "no responders". **Restricted NATS permissions must allow
+  `<prefix>$broker.>` for publish and subscribe**, and with `-durable-wills` or `-persistent-sessions`
+  every broker of the fleet must have the same value, or a broker cannot see the others' pings. With
+  the option off the subject is the one releases before v1.3.0 use by default
+  ([MIGRATION.md](MIGRATION.md)).
 - Every broker has one more NATS subscription, on `<prefix>.>`, which sees every message under the
   prefix; measure it on a busy subject space.
 - A publish to a JetStream stream that does not exist (a missing offline queue under `-durable-publish`)
@@ -375,9 +378,10 @@ What to know before turning it on:
 
 ### Publishing from plain NATS through a broker
 
-A message published straight onto a live subject has no queue copy, whatever its `Mqtt5-Qos`
-header says: a session that was away never gets it, and a shared subscription gets it only through
-its NATS queue group, which can pick a member whose client is away and drop it there. With
+A message published straight onto a live subject has no queue copy unless it carries `Mqtt5-Qos`
+1 or 2 and `-queue-plain-publishes` is on: a session that was away never gets it, and a shared
+subscription gets it only through its NATS queue group, which can pick a member whose client is away
+and drop it there. With
 `-nats-ingest` (`NATSMQTT5_NATS_INGEST=true`) the brokers also listen on
 `<prefix>.$ingest.<subject>`, in one NATS queue group, and the broker that takes a message handles
 it as an MQTT PUBLISH on `<subject>`. It checks the topic and the QoS (and refuses a topic starting
@@ -474,7 +478,7 @@ What it costs and what it does not cover:
   (since v1.0.0).** With `-durable-wills=false` (`NATSMQTT5_DURABLE_WILLS=false`) a
   Will belongs to the connection in memory: a broker that shuts down cleanly publishes its
   clients' Wills, one killed outright does not. See [Durable Will Messages](#durable-will-messages).
-- **A session whose broker was killed outright is ended by the survivors** (not yet released; in v1.2.2 it stays resumable until a sweep reclaims it, after about an hour). A `kill -9`
+- **A session whose broker was killed outright is ended by the survivors** (since v1.3.0). A `kill -9`
   records no disconnect, so each broker asks the brokers that other records name whether
   they still answer (every 10 s). Once one has been silent for 30 s, its sessions are
   released: one with a Session Expiry Interval of 0 is deleted, and any other starts its
@@ -546,14 +550,17 @@ old behaviour. [MIGRATION.md](MIGRATION.md) says per change what differs and who
 | Restricting `$` topics | `-restrict-dollar-topics[=false]` | `NATSMQTT5_RESTRICT_DOLLAR_TOPICS` |
 | Outbound topic aliases | `-outbound-topic-aliases[=false]` | `NATSMQTT5_OUTBOUND_TOPIC_ALIASES` |
 
+v1.3.0 turned on two more: `-shared-qos2` (`NATSMQTT5_SHARED_QOS2`) and `-queue-plain-publishes`
+(`NATSMQTT5_QUEUE_PLAIN_PUBLISHES`).
 
 ## What it does not do
 
 - **The offline queue needs JetStream, and covers what passes through a
   broker.** A broker without JetStream, or with `-no-offline-queue`, holds QoS
   1 and 2 messages for a session that is away in memory only, up to
-  `-away-buffer-messages` (an overflowing session is ended, Session Present 0), and
-  messages published straight onto NATS are never queued. See [Offline queue](#offline-queue).
+  `-away-buffer-messages` (an overflowing session is ended, Session Present 0). A
+  message published straight onto NATS is queued only with the queue on and an
+  `Mqtt5-Qos` header of 1 or 2. See [Offline queue](#offline-queue).
 - **A shared subscription hands QoS 1 and 2 work only to connected members,
   through a backlog in the offline queue.** A QoS 1 message stays unacknowledged
   in the backlog until the member's PUBACK, and goes to another member if the
@@ -588,7 +595,7 @@ old behaviour. [MIGRATION.md](MIGRATION.md) says per change what differs and who
   with their original Packet Identifiers [MQTT-4.4.0-1]. A session restored
   from the store, after a restart or on another broker, resends what its record
   names; see [Persistent sessions](#persistent-sessions) for the limits.
-- **Shared subscriptions are granted QoS 2 by default (not yet released; v1.2.2 grants QoS 1 unless `-shared-qos2` is set).** A QoS 2 request on a
+- **Shared subscriptions are granted QoS 2 by default (since v1.3.0).** A QoS 2 request on a
   `$share/` filter is answered with `Granted QoS 2` in the SUBACK. `-shared-qos2=false`
   (`NATSMQTT5_SHARED_QOS2=false`) grants QoS 1 as v1.2 did, which [MQTT-3.8.4-7] permits. With QoS 2: the
   member that is sent a message owns it from then on, a held message survives a
@@ -597,8 +604,8 @@ old behaviour. [MIGRATION.md](MIGRATION.md) says per change what differs and who
   worked on while the dead broker's session lasts), and the group is told
   at PUBREC. Across a killed broker the guarantee is that of QoS 2 without a
   shared subscription: it needs `-persistent-sessions` and a
-  `-session-checkpoint-interval` that is not negative, and a record write that fails still lets the
-  PUBLISH go out. A group consumer made by a release before the start was
+  `-session-checkpoint-interval` that is not negative, and a shared message whose record cannot be
+  written goes back to the group unsent and the connection closes. A group consumer made by a release before the start was
   recorded does not carry the start the late-backlog check reads. There is no limit on how long a
   member may hold a message: it is fixed at the default, which holds it for as long as the session
   lives, and is not settable from the command.

@@ -1,12 +1,12 @@
 ## The container image
 
-`ghcr.io/taumatix/natsmqtt5` is built for `linux/amd64` and `linux/arm64`. A release such as v1.2.2 is tagged `:v1.2.2`, `:1.2.2`, `:1.2` and `:latest`. The image is distroless: no shell, no package manager, and the broker runs as a non-root user.
+`ghcr.io/taumatix/natsmqtt5` is built for `linux/amd64` and `linux/arm64`. A release such as v1.3.0 is tagged `:v1.3.0`, `:1.3.0`, `:1.3` and `:latest`. The image is distroless: no shell, no package manager, and the broker runs as a non-root user.
 
 On SIGINT or SIGTERM the broker disconnects its clients with reason `0x8B` (Server shutting down) and logs `shut down cleanly`.
 
 ## NATS outages
 
-**Restart the broker after a NATS outage longer than about two minutes.** v1.2.2 keeps the NATS client's default of 60 reconnection attempts per server, two seconds apart. Once they are used up it never reconnects. The process stays alive and the MQTT port still accepts connections, so a TCP health check passes, while publishes that need the queue are refused.
+**Restart the broker after a NATS outage longer than about two minutes.** v1.3.0 keeps the NATS client's default of 60 reconnection attempts per server, two seconds apart. Once they are used up it never reconnects. The process stays alive and the MQTT port still accepts connections, so a TCP health check passes, while publishes that need the queue are refused.
 
 We tested it: after NATS was down for three minutes and came back, a QoS 1 publish got reason `0x83`, "the message could not be queued", and the log said:
 
@@ -34,7 +34,9 @@ If a broker is killed outright (`kill -9`, a lost machine):
 
 - Surviving brokers publish the Wills of its clients, after the Will Delay Interval. Detection takes a few multiples of `-will-check-interval`.
 - Its clients can reconnect to a survivor and resume, with `-persistent-sessions`. QoS 1 messages sent or acknowledged in the last checkpoint interval (1 s) are sent again.
-- Sessions that no client comes back for stay resumable until a sweep removes them, after about an hour. The next release shortens this (not yet released).
+- Once the broker has been silent for 30 s, the survivors release its sessions. A session with a Session Expiry Interval of 0 is deleted; any other starts its interval then.
+
+A broker that was only cut off from NATS for that long disconnects those clients with reason `0x8E` when it returns.
 
 A broker cut off from NATS for about twice `-will-check-interval` closes its client connections, so that a survivor can publish their Wills once. This applies while durable Wills are on, which is the default.
 
@@ -75,6 +77,11 @@ All use file storage and **one replica**, and there is no flag to change that. R
 
 Read the [changelog](https://github.com/taumatix/natsmqtt5/blob/main/CHANGELOG.md) and [migration notes](https://github.com/taumatix/natsmqtt5/blob/main/MIGRATION.md) first.
 
-**The next release turns on `-shared-qos2` and `-queue-plain-publishes` by default** (not yet released). To keep today's behaviour, set both to `false` now; v1.2.2 accepts that and behaves the same. With `-queue-plain-publishes` on, old and new brokers must not share a fleet that uses durable Wills or persistent sessions: they would take each other for dead.
+**v1.3.0 turns on `-shared-qos2` and `-queue-plain-publishes` by default.** To keep the v1.2 behaviour, set both to `false`.
+
+Before you upgrade from v1.2:
+
+- If the broker's NATS user has restricted permissions, [allow `mqtt$broker.>`](/security/#nats-login-and-permissions). Without it, a broker with durable Wills closes its clients' connections.
+- With durable Wills (the default) or persistent sessions, do not run a v1.2 broker beside a v1.3 one that has `-queue-plain-publishes` on: they take each other for dead. Upgrade with `-queue-plain-publishes=false`, or stop all the old brokers first.
 
 From a 0.x release to 1.x, three defaults changed: `-durable-wills`, `-restrict-dollar-topics` and `-outbound-topic-aliases` are on.

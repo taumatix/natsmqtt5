@@ -36,4 +36,4 @@ Add `-persistent-sessions` and the client may come back to a different broker, o
 - **A NATS outage longer than about two minutes needs a broker restart.** See [NATS outages](/operate/#nats-outages).
 - There is no clustering protocol of its own, no bridge to other MQTT brokers, no metrics endpoint and no configuration file.
 
-The rest of the gaps are on [Limits and conformance](/limits/). These pages describe v1.2.2.
+The rest of the gaps are on [Limits and conformance](/limits/). These pages describe v1.3.0.
