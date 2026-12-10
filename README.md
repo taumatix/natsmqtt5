@@ -2,6 +2,8 @@
 
 An MQTT v5.0 broker that uses an existing NATS server as its messaging core.
 
+Documentation: https://natsmqtt5.taumatix.dev
+
 `nats-server` speaks MQTT 3.1.1 and [will not be adding v5][issue3369]: "we don't
 want to own the ongoing maintenance cost for the *massive* API surface increase
 that comes with MQTT 5 at this time." This is the other option raised in that

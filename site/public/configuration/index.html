@@ -1,0 +1,392 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Configuration | natsmqtt5</title>
+  <meta name="description" content="Every flag, environment variable, fixed limit and startup error.">
+  <link rel="canonical" href="https://natsmqtt5.taumatix.dev/configuration/">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+  <meta property="og:title" content="natsmqtt5">
+  <meta property="og:description" content="natsmqtt5 is an MQTT 5 broker that uses the NATS server you already run to carry and store messages.">
+  <meta property="og:image" content="https://taumatix.dev/assets/og.png">
+  <meta property="og:url" content="https://natsmqtt5.taumatix.dev/configuration/">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="stylesheet" href="/assets/style.css">
+  <link rel="stylesheet" href="/assets/docs.css">
+</head>
+<body>
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="/">
+      <img src="/assets/logo.png" width="32" height="32" alt="">
+      natsmqtt5 <small>by Taumatix</small>
+    </a>
+    <nav class="nav" aria-label="Primary">
+      <a href="/get-started/">Get started</a>
+      <a href="/configuration/">Configuration</a>
+      <a href="/operate/">Operate</a>
+      <a href="https://taumatix.dev/">taumatix.dev</a>
+    </nav>
+    <div class="header-actions">
+      <a class="btn" href="https://github.com/taumatix/natsmqtt5">
+        <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
+        GitHub
+      </a>
+      <button class="btn icon-btn" id="theme" type="button" aria-label="Toggle colour theme">
+        <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 1a7 7 0 1 0 0 14V1z"/><circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+<main>
+<div class="wrap docs">
+  <aside class="side">
+    <details open>
+      <summary>Documentation</summary>
+      <ul>
+        <li><a href="/">Overview</a></li>
+        <li><a href="/get-started/">Get started</a></li>
+        <li><a href="/configuration/" aria-current="page">Configuration</a></li>
+        <li><a href="/operate/">Operate</a></li>
+        <li><a href="/security/">Security</a></li>
+        <li><a href="/nats/">Working from NATS</a></li>
+        <li><a href="/limits/">Limits and conformance</a></li>
+        </ul>
+    </details>
+  </aside>
+  <article class="content">
+    <h1>Configuration</h1>
+    <nav class="toc" aria-label="On this page"><a href="#how-settings-are-read">How settings are read</a><a href="#connections">Connections</a><a href="#protocol-behaviour">Protocol behaviour</a><a href="#storage-sessions-and-delivery">Storage, sessions and delivery</a><a href="#nats-side-publishing">NATS-side publishing</a><a href="#fixed-limits">Fixed limits</a><a href="#startup-errors">Startup errors</a></nav>
+    <h2 id="how-settings-are-read">How settings are read</h2>
+<p>Every flag has an environment variable: upper-case it, turn <code>-</code> into <code>_</code> and put <code>NATSMQTT5_</code> in front, so <code>-subject-prefix</code> is <code>NATSMQTT5_SUBJECT_PREFIX</code>. A flag on the command line beats the variable. An empty variable counts as unset. Boolean variables take <code>true</code> or <code>false</code>.</p>
+<p>In the container image, pass flags after the image name or set variables with <code>-e</code>. <code>natsmqtt5 -h</code> prints the list, and <code>natsmqtt5 -version</code> the version.</p>
+<h2 id="connections">Connections</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Default</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>-nats</code></td>
+<td><code>nats://127.0.0.1:4222</code></td>
+<td>NATS server URL. In a container you must set it.</td>
+</tr>
+<tr>
+<td><code>-creds</code></td>
+<td></td>
+<td>NATS credentials file</td>
+</tr>
+<tr>
+<td><code>-nats-user</code></td>
+<td></td>
+<td>NATS user name</td>
+</tr>
+<tr>
+<td><code>-nats-password</code></td>
+<td></td>
+<td>NATS password. <code>NATSMQTT5_NATS_PASSWORD</code> keeps it out of the process list.</td>
+</tr>
+<tr>
+<td><code>-listen</code></td>
+<td><code>:1883</code></td>
+<td>MQTT listener</td>
+</tr>
+<tr>
+<td><code>-ws-listen</code></td>
+<td></td>
+<td>MQTT over WebSocket listener, for example <code>:8083</code>. Empty serves none.</td>
+</tr>
+<tr>
+<td><code>-ws-path</code></td>
+<td><code>/mqtt</code></td>
+<td>WebSocket URL path. Must start with <code>/</code>.</td>
+</tr>
+<tr>
+<td><code>-tls-cert</code></td>
+<td></td>
+<td>PEM certificate chain. Both listeners then serve TLS only.</td>
+</tr>
+<tr>
+<td><code>-tls-key</code></td>
+<td></td>
+<td>PEM key for <code>-tls-cert</code></td>
+</tr>
+<tr>
+<td><code>-log-level</code></td>
+<td><code>info</code></td>
+<td><code>debug</code>, <code>info</code>, <code>warn</code> or <code>error</code>. Logs go to standard error.</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="protocol-behaviour">Protocol behaviour</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Default</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>-max-qos</code></td>
+<td><code>2</code></td>
+<td>Highest QoS accepted: 0, 1 or 2</td>
+</tr>
+<tr>
+<td><code>-server-keep-alive</code></td>
+<td><code>0</code></td>
+<td>Seconds to impose as the Keep Alive. 0 leaves it to the client.</td>
+</tr>
+<tr>
+<td><code>-restrict-dollar-topics</code></td>
+<td><code>true</code></td>
+<td>Refuse topics starting with <code>$</code>, except <code>$share/</code> subscriptions</td>
+</tr>
+<tr>
+<td><code>-escape-nats-wildcards</code></td>
+<td><code>false</code></td>
+<td>Accept topics containing <code>*</code>, <code>&gt;</code>, spaces and other whitespace. See <a href="/nats/#topic-names">topic names</a>.</td>
+</tr>
+<tr>
+<td><code>-outbound-topic-aliases</code></td>
+<td><code>true</code></td>
+<td>Send Topic Aliases to clients that offer a Topic Alias Maximum</td>
+</tr>
+<tr>
+<td><code>-shared-qos2</code></td>
+<td><code>false</code></td>
+<td>Grant QoS 2 on shared subscriptions. Otherwise QoS 1 is granted.</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="storage-sessions-and-delivery">Storage, sessions and delivery</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Default</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>-subject-prefix</code></td>
+<td><code>mqtt</code></td>
+<td>NATS subject prefix for MQTT traffic</td>
+</tr>
+<tr>
+<td><code>-stream-prefix</code></td>
+<td><code>MQTT5</code></td>
+<td>Name prefix of the JetStream streams and buckets</td>
+</tr>
+<tr>
+<td><code>-no-retained</code></td>
+<td><code>false</code></td>
+<td>Turn retained messages off, so the broker can run without JetStream</td>
+</tr>
+<tr>
+<td><code>-persistent-sessions</code></td>
+<td><code>false</code></td>
+<td>Keep sessions in JetStream: they survive a restart and move between brokers</td>
+</tr>
+<tr>
+<td><code>-session-checkpoint-interval</code></td>
+<td><code>0</code> (1 s)</td>
+<td>How often a connected client's position is saved. Negative turns it off.</td>
+</tr>
+<tr>
+<td><code>-offline-queue</code></td>
+<td><code>false</code></td>
+<td>Fail to start if the offline queue cannot be created. The queue is on anyway when JetStream is in use.</td>
+</tr>
+<tr>
+<td><code>-no-offline-queue</code></td>
+<td><code>false</code></td>
+<td>Hold messages for away sessions in memory only</td>
+</tr>
+<tr>
+<td><code>-offline-queue-max-age</code></td>
+<td><code>24h0m0s</code></td>
+<td>How long a queued message is kept</td>
+</tr>
+<tr>
+<td><code>-away-buffer-messages</code></td>
+<td><code>0</code> (1000)</td>
+<td>Without the queue, messages held in memory per away session, at most 2048. Negative holds none.</td>
+</tr>
+<tr>
+<td><code>-close-behind-clients</code></td>
+<td><code>false</code></td>
+<td>Without the queue, disconnect a client that falls 2048 messages behind, with reason <code>0x97</code></td>
+</tr>
+<tr>
+<td><code>-durable-publish</code></td>
+<td><code>false</code></td>
+<td>Acknowledge QoS 1 and 2 only once the message is stored and routed. See <a href="/operate/#durability">durability</a>.</td>
+</tr>
+<tr>
+<td><code>-durable-publish-dedupe</code></td>
+<td><code>false</code></td>
+<td>With <code>-durable-publish</code>, drop a client's retransmission from the queue</td>
+</tr>
+<tr>
+<td><code>-reconnect-catch-up</code></td>
+<td><code>false</code></td>
+<td>After the broker reconnects to NATS, send connected clients what they missed</td>
+</tr>
+<tr>
+<td><code>-durable-wills</code></td>
+<td><code>true</code></td>
+<td>Keep Wills in JetStream so a surviving broker publishes those of a dead one</td>
+</tr>
+<tr>
+<td><code>-will-check-interval</code></td>
+<td><code>0</code> (5 s)</td>
+<td>How often to look for Wills of dead brokers</td>
+</tr>
+<tr>
+<td><code>-retained-verify-interval</code></td>
+<td><code>0</code> (off)</td>
+<td>Re-check retained messages against the stream on a timer</td>
+</tr>
+<tr>
+<td><code>-publisher-clock-expiry</code></td>
+<td><code>false</code></td>
+<td>Count Message Expiry from the publishing broker's clock. Needs synchronised clocks.</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="nats-side-publishing">NATS-side publishing</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Default</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>-nats-ingest</code></td>
+<td><code>false</code></td>
+<td>Accept publishes on <code>&lt;subject-prefix&gt;.$ingest.&lt;subject&gt;</code> and treat them as MQTT publishes</td>
+</tr>
+<tr>
+<td><code>-queue-plain-publishes</code></td>
+<td><code>false</code></td>
+<td>Queue plain NATS publishes that carry an <code>Mqtt5-Qos</code> header of 1 or 2</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>-version</code> prints the version and exits.</p>
+<h2 id="fixed-limits">Fixed limits</h2>
+<p>The command has no flag for these.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Limit</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Session Expiry Interval a client can get</td>
+<td>1 hour. A longer request is answered with 3600 s in the CONNACK.</td>
+</tr>
+<tr>
+<td>Receive Maximum (unacknowledged QoS 1 and 2 publishes from one client)</td>
+<td>1024</td>
+</tr>
+<tr>
+<td>Topic Alias Maximum accepted from clients</td>
+<td>64</td>
+</tr>
+<tr>
+<td>Maximum packet size</td>
+<td>64 MiB</td>
+</tr>
+<tr>
+<td>Time allowed to send CONNECT</td>
+<td>10 s</td>
+</tr>
+<tr>
+<td>Messages waiting in memory for one connection</td>
+<td>2048</td>
+</tr>
+<tr>
+<td>Client Identifier with <code>-persistent-sessions</code></td>
+<td>128 bytes</td>
+</tr>
+<tr>
+<td>JetStream storage</td>
+<td>file, 1 replica (<a href="/operate/#jetstream-storage">why this matters</a>)</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="startup-errors">Startup errors</h2>
+<p>The broker exits with status 1. These are real messages from v1.2.2:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Message ends with</th>
+<th>Cause</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>connecting to NATS at nats://127.0.0.1:1: nats: no servers available for connection</code></td>
+<td>NATS is not reachable. In a container, <code>127.0.0.1</code> is the container itself.</td>
+</tr>
+<tr>
+<td><code>creating stream MQTT5_retained on subject mqtt.$retained.&gt;: nats: no responders available for request</code></td>
+<td>JetStream is not enabled. Enable it or pass <code>-no-retained</code>.</td>
+</tr>
+<tr>
+<td><code>listen tcp 127.0.0.1:47883: bind: address already in use</code></td>
+<td>The port is taken</td>
+</tr>
+<tr>
+<td><code>-tls-cert and -tls-key go together</code></td>
+<td>Only one of the two was given</td>
+</tr>
+<tr>
+<td><code>-max-qos must be 0, 1 or 2, got 3</code></td>
+<td>Out of range</td>
+</tr>
+<tr>
+<td><code>NATSMQTT5_PERSISTENT_SESSIONS=&quot;yes&quot;: parse error</code></td>
+<td>A boolean variable needs <code>true</code> or <code>false</code></td>
+</tr>
+</tbody>
+</table></div>
+
+    <nav class="pager" aria-label="Pages">
+      <span><a href="/get-started/">&larr; Get started</a></span>
+      <span><a href="/operate/">Operate &rarr;</a></span>
+    </nav>
+  </article>
+</div>
+</main>
+<footer class="site-footer">
+  <div class="wrap">
+    <div>&copy; 2026 Taumatix. Apache-2.0. Not affiliated with the NATS project, Synadia or OASIS.</div>
+    <nav aria-label="Footer">
+      <a href="https://github.com/taumatix/natsmqtt5">Source</a>
+      <a href="https://github.com/taumatix/natsmqtt5/blob/main/CHANGELOG.md">Changelog</a>
+      <a href="https://github.com/taumatix/natsmqtt5/blob/main/UPSTREAM.md">Upstream pins</a>
+      <a href="https://github.com/taumatix/natsmqtt5/blob/main/ROADMAP.md">Roadmap</a>
+      <a href="https://taumatix.dev/">taumatix.dev</a>
+    </nav>
+  </div>
+</footer>
+<script src="/assets/site.js"></script>
+<script src="/assets/docs.js"></script>
+</body>
+</html>

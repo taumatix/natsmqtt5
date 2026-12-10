@@ -1,0 +1,19 @@
+{
+  "repo": "natsmqtt5",
+  "title": "natsmqtt5",
+  "description": "natsmqtt5 is an MQTT 5 broker that uses the NATS server you already run to carry and store messages.",
+  "headline": "MQTT 5 on the NATS you *already run*",
+  "lede": "natsmqtt5 is a broker you run next to NATS. MQTT 5 clients connect to it; topics become NATS subjects, and JetStream holds retained messages, offline queues and sessions.",
+  "status": "stable",
+  "license": "Apache-2.0",
+  "install": "docker run -p 1883:1883 -e NATSMQTT5_NATS=nats://your-nats:4222 ghcr.io/taumatix/natsmqtt5",
+  "footer_note": "Not affiliated with the NATS project, Synadia or OASIS.",
+  "pages": [
+    {"slug": "get-started", "title": "Get started", "summary": "Start NATS and the broker, send a first message, and see it on the NATS side.", "nav": true},
+    {"slug": "configuration", "title": "Configuration", "summary": "Every flag, environment variable, fixed limit and startup error.", "nav": true},
+    {"slug": "operate", "title": "Operate", "summary": "NATS outages, several brokers, durability, WebSocket, JetStream storage and upgrades.", "nav": true},
+    {"slug": "security", "title": "Security", "summary": "What the broker does not authenticate, TLS, and the NATS permissions it needs."},
+    {"slug": "nats", "title": "Working from NATS", "summary": "How topics map to subjects, and how plain NATS clients publish and subscribe."},
+    {"slug": "limits", "title": "Limits and conformance", "summary": "Known gaps in v1.2.2, MQTT 5 coverage, versioning and upstream versions."}
+  ]
+}

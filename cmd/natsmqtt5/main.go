@@ -28,6 +28,8 @@ import (
 	"github.com/taumatix/natsmqtt5/internal/domains/broker"
 )
 
+//go:generate go run github.com/taumatix/taumatix.github.io/sitegen@v0.1.0 -dir ../../site
+
 // version is stamped at build time with -ldflags "-X main.version=v1.2.3",
 // which is how the container image knows which release it is. Left empty for
 // every other build, where binaryVersion falls back to what Go recorded.

@@ -70,6 +70,20 @@ jobs:
         # (it fired on 2026-10-31). 20m stays as a safety net for a slow runner, not as the fix.
         run: go test -race -count=1 -timeout=20m ./...
 
+  site:
+    # site/public is committed and published as it is, so it has to match site/src.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-go@v6
+        with:
+          go-version: 'stable'
+          check-latest: true
+
+      - name: The website is up to date with its sources
+        run: go run github.com/taumatix/taumatix.github.io/sitegen@v0.1.0 -dir site -check
+
   fuzz:
     # The decoder parses bytes from unauthenticated peers, so every push gets a
     # short fuzzing run on top of the seed corpus.

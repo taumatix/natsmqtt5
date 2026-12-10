@@ -1,0 +1,90 @@
+## How settings are read
+
+Every flag has an environment variable: upper-case it, turn `-` into `_` and put `NATSMQTT5_` in front, so `-subject-prefix` is `NATSMQTT5_SUBJECT_PREFIX`. A flag on the command line beats the variable. An empty variable counts as unset. Boolean variables take `true` or `false`.
+
+In the container image, pass flags after the image name or set variables with `-e`. `natsmqtt5 -h` prints the list, and `natsmqtt5 -version` the version.
+
+## Connections
+
+| Flag | Default | Effect |
+|---|---|---|
+| `-nats` | `nats://127.0.0.1:4222` | NATS server URL. In a container you must set it. |
+| `-creds` | | NATS credentials file |
+| `-nats-user` | | NATS user name |
+| `-nats-password` | | NATS password. `NATSMQTT5_NATS_PASSWORD` keeps it out of the process list. |
+| `-listen` | `:1883` | MQTT listener |
+| `-ws-listen` | | MQTT over WebSocket listener, for example `:8083`. Empty serves none. |
+| `-ws-path` | `/mqtt` | WebSocket URL path. Must start with `/`. |
+| `-tls-cert` | | PEM certificate chain. Both listeners then serve TLS only. |
+| `-tls-key` | | PEM key for `-tls-cert` |
+| `-log-level` | `info` | `debug`, `info`, `warn` or `error`. Logs go to standard error. |
+
+## Protocol behaviour
+
+| Flag | Default | Effect |
+|---|---|---|
+| `-max-qos` | `2` | Highest QoS accepted: 0, 1 or 2 |
+| `-server-keep-alive` | `0` | Seconds to impose as the Keep Alive. 0 leaves it to the client. |
+| `-restrict-dollar-topics` | `true` | Refuse topics starting with `$`, except `$share/` subscriptions |
+| `-escape-nats-wildcards` | `false` | Accept topics containing `*`, `>`, spaces and other whitespace. See [topic names](/nats/#topic-names). |
+| `-outbound-topic-aliases` | `true` | Send Topic Aliases to clients that offer a Topic Alias Maximum |
+| `-shared-qos2` | `false` | Grant QoS 2 on shared subscriptions. Otherwise QoS 1 is granted. |
+
+## Storage, sessions and delivery
+
+| Flag | Default | Effect |
+|---|---|---|
+| `-subject-prefix` | `mqtt` | NATS subject prefix for MQTT traffic |
+| `-stream-prefix` | `MQTT5` | Name prefix of the JetStream streams and buckets |
+| `-no-retained` | `false` | Turn retained messages off, so the broker can run without JetStream |
+| `-persistent-sessions` | `false` | Keep sessions in JetStream: they survive a restart and move between brokers |
+| `-session-checkpoint-interval` | `0` (1 s) | How often a connected client's position is saved. Negative turns it off. |
+| `-offline-queue` | `false` | Fail to start if the offline queue cannot be created. The queue is on anyway when JetStream is in use. |
+| `-no-offline-queue` | `false` | Hold messages for away sessions in memory only |
+| `-offline-queue-max-age` | `24h0m0s` | How long a queued message is kept |
+| `-away-buffer-messages` | `0` (1000) | Without the queue, messages held in memory per away session, at most 2048. Negative holds none. |
+| `-close-behind-clients` | `false` | Without the queue, disconnect a client that falls 2048 messages behind, with reason `0x97` |
+| `-durable-publish` | `false` | Acknowledge QoS 1 and 2 only once the message is stored and routed. See [durability](/operate/#durability). |
+| `-durable-publish-dedupe` | `false` | With `-durable-publish`, drop a client's retransmission from the queue |
+| `-reconnect-catch-up` | `false` | After the broker reconnects to NATS, send connected clients what they missed |
+| `-durable-wills` | `true` | Keep Wills in JetStream so a surviving broker publishes those of a dead one |
+| `-will-check-interval` | `0` (5 s) | How often to look for Wills of dead brokers |
+| `-retained-verify-interval` | `0` (off) | Re-check retained messages against the stream on a timer |
+| `-publisher-clock-expiry` | `false` | Count Message Expiry from the publishing broker's clock. Needs synchronised clocks. |
+
+## NATS-side publishing
+
+| Flag | Default | Effect |
+|---|---|---|
+| `-nats-ingest` | `false` | Accept publishes on `<subject-prefix>.$ingest.<subject>` and treat them as MQTT publishes |
+| `-queue-plain-publishes` | `false` | Queue plain NATS publishes that carry an `Mqtt5-Qos` header of 1 or 2 |
+
+`-version` prints the version and exits.
+
+## Fixed limits
+
+The command has no flag for these.
+
+| Limit | Value |
+|---|---|
+| Session Expiry Interval a client can get | 1 hour. A longer request is answered with 3600 s in the CONNACK. |
+| Receive Maximum (unacknowledged QoS 1 and 2 publishes from one client) | 1024 |
+| Topic Alias Maximum accepted from clients | 64 |
+| Maximum packet size | 64 MiB |
+| Time allowed to send CONNECT | 10 s |
+| Messages waiting in memory for one connection | 2048 |
+| Client Identifier with `-persistent-sessions` | 128 bytes |
+| JetStream storage | file, 1 replica ([why this matters](/operate/#jetstream-storage)) |
+
+## Startup errors
+
+The broker exits with status 1. These are real messages from v1.2.2:
+
+| Message ends with | Cause |
+|---|---|
+| `connecting to NATS at nats://127.0.0.1:1: nats: no servers available for connection` | NATS is not reachable. In a container, `127.0.0.1` is the container itself. |
+| `creating stream MQTT5_retained on subject mqtt.$retained.>: nats: no responders available for request` | JetStream is not enabled. Enable it or pass `-no-retained`. |
+| `listen tcp 127.0.0.1:47883: bind: address already in use` | The port is taken |
+| `-tls-cert and -tls-key go together` | Only one of the two was given |
+| `-max-qos must be 0, 1 or 2, got 3` | Out of range |
+| `NATSMQTT5_PERSISTENT_SESSIONS="yes": parse error` | A boolean variable needs `true` or `false` |

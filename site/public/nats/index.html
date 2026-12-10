@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Working from NATS | natsmqtt5</title>
+  <meta name="description" content="How topics map to subjects, and how plain NATS clients publish and subscribe.">
+  <link rel="canonical" href="https://natsmqtt5.taumatix.dev/nats/">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+  <meta property="og:title" content="natsmqtt5">
+  <meta property="og:description" content="natsmqtt5 is an MQTT 5 broker that uses the NATS server you already run to carry and store messages.">
+  <meta property="og:image" content="https://taumatix.dev/assets/og.png">
+  <meta property="og:url" content="https://natsmqtt5.taumatix.dev/nats/">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="stylesheet" href="/assets/style.css">
+  <link rel="stylesheet" href="/assets/docs.css">
+</head>
+<body>
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="/">
+      <img src="/assets/logo.png" width="32" height="32" alt="">
+      natsmqtt5 <small>by Taumatix</small>
+    </a>
+    <nav class="nav" aria-label="Primary">
+      <a href="/get-started/">Get started</a>
+      <a href="/configuration/">Configuration</a>
+      <a href="/operate/">Operate</a>
+      <a href="https://taumatix.dev/">taumatix.dev</a>
+    </nav>
+    <div class="header-actions">
+      <a class="btn" href="https://github.com/taumatix/natsmqtt5">
+        <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
+        GitHub
+      </a>
+      <button class="btn icon-btn" id="theme" type="button" aria-label="Toggle colour theme">
+        <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 1a7 7 0 1 0 0 14V1z"/><circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+<main>
+<div class="wrap docs">
+  <aside class="side">
+    <details open>
+      <summary>Documentation</summary>
+      <ul>
+        <li><a href="/">Overview</a></li>
+        <li><a href="/get-started/">Get started</a></li>
+        <li><a href="/configuration/">Configuration</a></li>
+        <li><a href="/operate/">Operate</a></li>
+        <li><a href="/security/">Security</a></li>
+        <li><a href="/nats/" aria-current="page">Working from NATS</a></li>
+        <li><a href="/limits/">Limits and conformance</a></li>
+        </ul>
+    </details>
+  </aside>
+  <article class="content">
+    <h1>Working from NATS</h1>
+    <nav class="toc" aria-label="On this page"><a href="#how-mqtt-maps-onto-nats">How MQTT maps onto NATS</a><a href="#subscribing-from-nats">Subscribing from NATS</a><a href="#publishing-from-nats">Publishing from NATS</a><a href="#publishing-with-qos-through-a-broker">Publishing with QoS, through a broker</a><a href="#topic-names">Topic names</a></nav>
+    <h2 id="how-mqtt-maps-onto-nats">How MQTT maps onto NATS</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>MQTT</th>
+<th>NATS</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Topic <code>sensors/7/temp</code></td>
+<td>Subject <code>mqtt.sensors.7.temp</code></td>
+</tr>
+<tr>
+<td>A literal <code>.</code> in a topic</td>
+<td><code>//</code></td>
+</tr>
+<tr>
+<td>An empty topic level</td>
+<td><code>./</code> or <code>/.</code>, depending on position</td>
+</tr>
+<tr>
+<td>Filter wildcard <code>+</code></td>
+<td><code>*</code></td>
+</tr>
+<tr>
+<td>Filter wildcard <code>#</code></td>
+<td><code>&gt;</code>, plus a subscription on the parent level</td>
+</tr>
+<tr>
+<td>Shared subscription <code>$share/g/f</code></td>
+<td>QoS 0: a queue group. QoS 1 and 2: a JetStream consumer on the offline queue</td>
+</tr>
+<tr>
+<td>MQTT 5 properties</td>
+<td><code>Mqtt5-*</code> headers</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>mqtt</code> is the default <code>-subject-prefix</code>. Brokers or applications that must not share traffic need different prefixes.</p>
+<h2 id="subscribing-from-nats">Subscribing from NATS</h2>
+<pre><code class="language-sh">nats sub 'mqtt.sensors.&gt;'
+</code></pre>
+<p>Avoid <code>mqtt.&gt;</code> for this: it also matches the broker's own storage subjects, so you see each queued message under <code>mqtt.$queue.sensors...</code>.</p>
+<h2 id="publishing-from-nats">Publishing from NATS</h2>
+<p>A plain publish reaches connected MQTT subscribers. Without headers it arrives as QoS 0 with no properties:</p>
+<pre><code class="language-sh">nats pub mqtt.sensors.7.temp 21.5
+</code></pre>
+<p>It is not stored: a client that is away never gets it, even with an <code>Mqtt5-Qos: 1</code> header, and it does not become a retained message.</p>
+<h2 id="publishing-with-qos-through-a-broker">Publishing with QoS, through a broker</h2>
+<p>Start the brokers with <code>-nats-ingest</code> and publish on the <code>$ingest</code> subject. One broker handles the message as an MQTT publish, with queueing and retention:</p>
+<pre><code class="language-sh">nats request 'mqtt.$ingest.sensors.7.temp' 21.5 -H 'Mqtt5-Qos: 1'
+</code></pre>
+<p>The reply has an empty body and tells you what happened:</p>
+<pre><code>Mqtt5-Msg-Id: 2c807600e0cac13c11714883
+Mqtt5-Queue-Seq: 7
+</code></pre>
+<p>A refused message gets an <code>Mqtt5-Ingest-Error</code> header with the reason. NATS permissions on <code>mqtt.$ingest.&gt;</code> decide who may use it.</p>
+<p>If publishers cannot change subject, <code>-queue-plain-publishes</code> queues ordinary publishes that carry <code>Mqtt5-Qos: 1</code> or <code>2</code>. Plain NATS subscribers then see each of those messages twice, the second copy with an <code>Mqtt5-Msg-Id</code> header, and nothing tells the publisher about a refusal. All brokers must agree on the setting.</p>
+<h2 id="topic-names">Topic names</h2>
+<p>By default, a topic containing a space, a tab, <code>*</code>, <code>&gt;</code> or <code>DEL</code> is refused with Topic Name invalid (<code>0x90</code>), because a NATS subject cannot carry it safely:</p>
+<pre><code>Warning: Publish 1 failed: Topic Name invalid.
+mqtt topic: invalid: contains ' ' at offset 1, which cannot be carried in a NATS subject
+</code></pre>
+<p><code>-escape-nats-wildcards</code> accepts them and writes each into the subject as <code>/</code> and a letter. <code>nats-server</code>'s own MQTT listener does not understand that form, so decide before you have data.</p>
+<p>Topics starting with <code>$</code> are refused too, unless <code>-restrict-dollar-topics=false</code>. <code>$retained</code> and <code>$queue</code> are always refused.</p>
+
+    <nav class="pager" aria-label="Pages">
+      <span><a href="/security/">&larr; Security</a></span>
+      <span><a href="/limits/">Limits and conformance &rarr;</a></span>
+    </nav>
+  </article>
+</div>
+</main>
+<footer class="site-footer">
+  <div class="wrap">
+    <div>&copy; 2026 Taumatix. Apache-2.0. Not affiliated with the NATS project, Synadia or OASIS.</div>
+    <nav aria-label="Footer">
+      <a href="https://github.com/taumatix/natsmqtt5">Source</a>
+      <a href="https://github.com/taumatix/natsmqtt5/blob/main/CHANGELOG.md">Changelog</a>
+      <a href="https://github.com/taumatix/natsmqtt5/blob/main/UPSTREAM.md">Upstream pins</a>
+      <a href="https://github.com/taumatix/natsmqtt5/blob/main/ROADMAP.md">Roadmap</a>
+      <a href="https://taumatix.dev/">taumatix.dev</a>
+    </nav>
+  </div>
+</footer>
+<script src="/assets/site.js"></script>
+<script src="/assets/docs.js"></script>
+</body>
+</html>
