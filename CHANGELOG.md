@@ -15,6 +15,7 @@ honestly be reconstructed now.
 
 ### Fixed
 
+- **A restart keeps the replica count of the JetStream assets.** It put every stream and bucket back to one replica, even after `nats stream edit --replicas 3`. `-replicas` is new: it sets the count for assets the broker creates, 1 to 5. Without it a new asset gets one and an existing one keeps what it has.
 - **The broker reconnects to NATS however long the outage lasts.** After about two minutes without NATS it used to give up while the MQTT port stayed open, refusing queued publishes until restarted. It also keeps trying when NATS rejects its credentials.
 
 ## [1.3.0] - 2026-12-11

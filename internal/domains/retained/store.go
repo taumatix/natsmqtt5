@@ -11,6 +11,7 @@ import (
 	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nats.go/jetstream"
 
+	"github.com/taumatix/natsmqtt5/internal/domains/jsassets"
 	"github.com/taumatix/natsmqtt5/internal/domains/natsmsg"
 	"github.com/taumatix/natsmqtt5/internal/domains/packet"
 	"github.com/taumatix/natsmqtt5/internal/domains/topic"
@@ -155,12 +156,13 @@ func Open(ctx context.Context, js jetstream.JetStream, opts Config, logger *slog
 	subject := Subject(opts.SubjectPrefix, ">")
 
 	storage := opts.Storage
+	replicas := jsassets.Replicas(ctx, js, name, opts.Replicas)
 	cfg := jetstream.StreamConfig{
 		Name:        name,
 		Description: "MQTT v5 retained messages held by natsmqtt5",
 		Subjects:    []string{subject},
 		Storage:     storage,
-		Replicas:    opts.Replicas,
+		Replicas:    replicas,
 		// One message per subject is the whole retention model: a new retained
 		// message replaces the old one [MQTT-3.3.1-5].
 		MaxMsgsPerSubject: 1,

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nats.go/jetstream"
+	"github.com/taumatix/natsmqtt5/internal/domains/jsassets"
 	"github.com/taumatix/natsmqtt5/internal/domains/natsmsg"
 	"github.com/taumatix/natsmqtt5/internal/domains/topic"
 	"log/slog"
@@ -91,12 +92,13 @@ type Config struct {
 }
 
 func Open(ctx context.Context, js jetstream.JetStream, opts Config, logger *slog.Logger) (*Queue, error) {
+	name := opts.StreamPrefix + "_queue"
 	cfg := jetstream.StreamConfig{
-		Name:        opts.StreamPrefix + "_queue",
+		Name:        name,
 		Description: "MQTT v5 QoS 1 and 2 messages kept for disconnected sessions by natsmqtt5",
 		Subjects:    []string{Subject(opts.SubjectPrefix, ">")},
 		Storage:     opts.Storage,
-		Replicas:    opts.Replicas,
+		Replicas:    jsassets.Replicas(ctx, js, name, opts.Replicas),
 		MaxAge:      opts.MaxAge,
 		Discard:     jetstream.DiscardOld,
 	}

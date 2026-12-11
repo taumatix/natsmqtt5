@@ -15,6 +15,7 @@ import (
 	"github.com/nats-io/nuid"
 
 	"github.com/taumatix/natsmqtt5/internal/domains/cluster"
+	"github.com/taumatix/natsmqtt5/internal/domains/jsassets"
 	"github.com/taumatix/natsmqtt5/internal/domains/packet"
 )
 
@@ -228,7 +229,7 @@ func Open(ctx context.Context, js jetstream.JetStream, nc *nats.Conn, opts Confi
 		Bucket:      bucket,
 		Description: "MQTT v5 Will Messages of open connections held by natsmqtt5",
 		Storage:     opts.Storage,
-		Replicas:    opts.Replicas,
+		Replicas:    jsassets.BucketReplicas(ctx, js, bucket, opts.Replicas),
 		History:     1,
 	})
 	if err != nil {

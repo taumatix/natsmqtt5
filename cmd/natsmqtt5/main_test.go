@@ -339,3 +339,24 @@ func TestPublisherClockExpiryFlag(t *testing.T) {
 	require.NoError(t, err)
 	assert.False(t, cfg.broker.PublisherClockExpiry, "off unless asked for")
 }
+
+func TestReplicasFlag(t *testing.T) {
+	cfg, err := parseConfig([]string{"-replicas", "3"}, env(nil), io.Discard)
+	require.NoError(t, err)
+	assert.Equal(t, 3, cfg.broker.RetainedReplicas)
+	assert.Equal(t, 3, cfg.broker.SessionReplicas)
+	assert.Equal(t, 3, cfg.broker.OfflineQueueReplicas)
+
+	cfg, err = parseConfig(nil, env(map[string]string{"NATSMQTT5_REPLICAS": "5"}), io.Discard)
+	require.NoError(t, err)
+	assert.Equal(t, 5, cfg.broker.SessionReplicas)
+
+	cfg, err = parseConfig(nil, env(nil), io.Discard)
+	require.NoError(t, err)
+	assert.Zero(t, cfg.broker.RetainedReplicas, "unset leaves an existing asset's count alone")
+
+	for _, bad := range []string{"-1", "6"} {
+		_, err = parseConfig([]string{"-replicas", bad}, env(nil), io.Discard)
+		assert.ErrorContains(t, err, "-replicas must be between 0 and 5", bad)
+	}
+}
