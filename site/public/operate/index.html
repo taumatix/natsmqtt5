@@ -63,12 +63,12 @@
 <p><code>ghcr.io/taumatix/natsmqtt5</code> is built for <code>linux/amd64</code> and <code>linux/arm64</code>. A release such as v1.3.0 is tagged <code>:v1.3.0</code>, <code>:1.3.0</code>, <code>:1.3</code> and <code>:latest</code>. The image is distroless: no shell, no package manager, and the broker runs as a non-root user.</p>
 <p>On SIGINT or SIGTERM the broker disconnects its clients with reason <code>0x8B</code> (Server shutting down) and logs <code>shut down cleanly</code>.</p>
 <h2 id="nats-outages">NATS outages</h2>
-<p><strong>Restart the broker after a NATS outage longer than about two minutes.</strong> v1.3.0 keeps the NATS client's default of 60 reconnection attempts per server, two seconds apart. Once they are used up it never reconnects. The process stays alive and the MQTT port still accepts connections, so a TCP health check passes, while publishes that need the queue are refused.</p>
+<p><strong>On v1.3.0, restart the broker after a NATS outage longer than about two minutes.</strong> The next release keeps reconnecting. v1.3.0 keeps the NATS client's default of 60 reconnection attempts per server, two seconds apart. Once they are used up it never reconnects. The process stays alive and the MQTT port still accepts connections, so a TCP health check passes, while publishes that need the queue are refused.</p>
 <p>We tested it: after NATS was down for three minutes and came back, a QoS 1 publish got reason <code>0x83</code>, &quot;the message could not be queued&quot;, and the log said:</p>
 <pre><code>level=WARN msg=&quot;queueing a message for disconnected sessions failed&quot; ... error=&quot;nats: connection closed&quot;
 </code></pre>
 <p>A health check that catches this publishes a QoS 1 message and checks the reason code in the PUBACK. Alerting on <code>nats: connection closed</code> in the log also works. There is no flag that changes the limit.</p>
-<p>Shorter outages reconnect by themselves. Messages that other brokers published in the meantime do not reach this broker's connected clients unless you set <code>-reconnect-catch-up</code>.</p>
+<p>Shorter outages reconnect by themselves on v1.3.0 too. Messages that other brokers published in the meantime do not reach this broker's connected clients unless you set <code>-reconnect-catch-up</code>.</p>
 <h2 id="several-brokers">Several brokers</h2>
 <p>Brokers that share a NATS server and a <code>-subject-prefix</code> act as one: a client on one reaches subscribers on all. Put any TCP load balancer in front.</p>
 <p>To let a client resume its session on another broker, set <code>-persistent-sessions</code> on every broker, with the same <code>-stream-prefix</code>. The compose file starts two brokers this way, on ports 1883 and 1884:</p>

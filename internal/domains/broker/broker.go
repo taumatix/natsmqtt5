@@ -161,7 +161,10 @@ func NewWithContext(ctx context.Context, opts Options) (*Broker, error) {
 	if r.Conn != nil {
 		b.nc = r.Conn
 	} else {
-		natsOpts := append([]nats.Option{nats.Name("natsmqtt5")}, r.NATSOptions...)
+		// The broker is no use off NATS, so it never stops reconnecting: nats.go's default
+		// closes the connection for good after about two minutes, or after the same
+		// authentication error twice.
+		natsOpts := append([]nats.Option{nats.Name("natsmqtt5"), nats.MaxReconnects(-1), nats.IgnoreAuthErrorAbort()}, r.NATSOptions...)
 		nc, err := nats.Connect(r.NATSURL, natsOpts...)
 		if err != nil {
 			return nil, fmt.Errorf("natsmqtt5: connecting to NATS at %s: %w", r.NATSURL, err)

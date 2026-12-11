@@ -6,7 +6,7 @@ On SIGINT or SIGTERM the broker disconnects its clients with reason `0x8B` (Serv
 
 ## NATS outages
 
-**Restart the broker after a NATS outage longer than about two minutes.** v1.3.0 keeps the NATS client's default of 60 reconnection attempts per server, two seconds apart. Once they are used up it never reconnects. The process stays alive and the MQTT port still accepts connections, so a TCP health check passes, while publishes that need the queue are refused.
+**On v1.3.0, restart the broker after a NATS outage longer than about two minutes.** The next release keeps reconnecting. v1.3.0 keeps the NATS client's default of 60 reconnection attempts per server, two seconds apart. Once they are used up it never reconnects. The process stays alive and the MQTT port still accepts connections, so a TCP health check passes, while publishes that need the queue are refused.
 
 We tested it: after NATS was down for three minutes and came back, a QoS 1 publish got reason `0x83`, "the message could not be queued", and the log said:
 
@@ -16,7 +16,7 @@ level=WARN msg="queueing a message for disconnected sessions failed" ... error="
 
 A health check that catches this publishes a QoS 1 message and checks the reason code in the PUBACK. Alerting on `nats: connection closed` in the log also works. There is no flag that changes the limit.
 
-Shorter outages reconnect by themselves. Messages that other brokers published in the meantime do not reach this broker's connected clients unless you set `-reconnect-catch-up`.
+Shorter outages reconnect by themselves on v1.3.0 too. Messages that other brokers published in the meantime do not reach this broker's connected clients unless you set `-reconnect-catch-up`.
 
 ## Several brokers
 

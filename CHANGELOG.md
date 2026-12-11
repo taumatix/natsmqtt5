@@ -13,6 +13,10 @@ honestly be reconstructed now.
 
 ## [Unreleased]
 
+### Fixed
+
+- **The broker reconnects to NATS however long the outage lasts.** After about two minutes without NATS it used to give up while the MQTT port stayed open, refusing queued publishes until restarted. It also keeps trying when NATS rejects its credentials.
+
 ## [1.3.0] - 2026-12-11
 
 The Go packages are gone: natsmqtt5 is now only the program, and code that imports it should stay on v1.2.2. Two defaults changed, `-shared-qos2` and `-queue-plain-publishes` are now on, so read [MIGRATION.md](MIGRATION.md) before a rolling upgrade. The sessions of a killed broker now expire on their own interval, several ways of losing or delaying a queued message are fixed, and `-durable-publish-id-property` is new.
