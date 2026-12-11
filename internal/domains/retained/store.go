@@ -11,10 +11,10 @@ import (
 	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nats.go/jetstream"
 
+	"github.com/taumatix/natsmqtt5/internal/domains/jsassets"
 	"github.com/taumatix/natsmqtt5/internal/domains/natsmsg"
 	"github.com/taumatix/natsmqtt5/internal/domains/packet"
 	"github.com/taumatix/natsmqtt5/internal/domains/topic"
-	"github.com/taumatix/natsmqtt5/internal/jsassets"
 )
 
 // retainStoreTimeout bounds a single write to the retained-message stream.

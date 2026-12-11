@@ -20,8 +20,8 @@ import (
 	"github.com/nats-io/nuid"
 
 	"github.com/taumatix/natsmqtt5/internal/domains/cluster"
+	"github.com/taumatix/natsmqtt5/internal/domains/jsassets"
 	"github.com/taumatix/natsmqtt5/internal/domains/packet"
-	"github.com/taumatix/natsmqtt5/internal/jsassets"
 )
 
 // MaxPersistentClientIDLen caps the Client Identifier a broker with

@@ -11,6 +11,7 @@ cmd/natsmqtt5            flags, environment, TLS files, signals
        ├─ retained       retained messages
        ├─ natsmsg        MQTT message ⇄ NATS message, message expiry
        ├─ cluster        broker liveness subjects, Client Identifier keys
+       ├─ jsassets       the replica count a JetStream asset is declared with
        ├─ auth           authentication and authorization interfaces (auth/scram implements one)
        ├─ topic          topic rules and the topic ⇄ subject mapping
        └─ packet         the MQTT 5 wire codec
@@ -42,12 +43,12 @@ An arrow points from a package to one it uses. Nothing points back up.
 |---|---|
 | `cmd/natsmqtt5` | `broker` |
 | `broker` | all of the below except `auth/scram` |
-| `queue` | `natsmsg`, `topic` |
-| `retained` | `natsmsg`, `packet`, `topic` |
-| `sessionstore`, `willstore` | `cluster`, `packet` |
+| `queue` | `jsassets`, `natsmsg`, `topic` |
+| `retained` | `jsassets`, `natsmsg`, `packet`, `topic` |
+| `sessionstore`, `willstore` | `cluster`, `jsassets`, `packet` |
 | `natsmsg`, `auth` | `packet` |
 | `auth/scram` | `auth`, `packet` |
-| `packet`, `topic`, `cluster` | none |
+| `packet`, `topic`, `cluster`, `jsassets` | none |
 
 `internal/repocheck/imports_test.go` fails the build on any other import, on a package missing from
 that table, on one without a package comment, and on one outside `internal/` and `cmd/`. Changing the

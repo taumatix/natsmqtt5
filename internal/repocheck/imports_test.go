@@ -29,15 +29,16 @@ var allowedImports = map[string][]string{
 		"internal/domains/sessionstore", "internal/domains/topic", "internal/domains/willstore",
 	},
 
-	"internal/domains/queue":        {"internal/domains/natsmsg", "internal/domains/topic"},
-	"internal/domains/retained":     {"internal/domains/natsmsg", "internal/domains/packet", "internal/domains/topic"},
-	"internal/domains/sessionstore": {"internal/domains/cluster", "internal/domains/packet"},
-	"internal/domains/willstore":    {"internal/domains/cluster", "internal/domains/packet"},
+	"internal/domains/queue":        {"internal/domains/jsassets", "internal/domains/natsmsg", "internal/domains/topic"},
+	"internal/domains/retained":     {"internal/domains/jsassets", "internal/domains/natsmsg", "internal/domains/packet", "internal/domains/topic"},
+	"internal/domains/sessionstore": {"internal/domains/cluster", "internal/domains/jsassets", "internal/domains/packet"},
+	"internal/domains/willstore":    {"internal/domains/cluster", "internal/domains/jsassets", "internal/domains/packet"},
 
 	"internal/domains/auth":       {"internal/domains/packet"},
 	"internal/domains/auth/scram": {"internal/domains/auth", "internal/domains/packet"},
 	"internal/domains/natsmsg":    {"internal/domains/packet"},
 	"internal/domains/cluster":    {},
+	"internal/domains/jsassets":   {},
 	"internal/domains/packet":     {},
 	"internal/domains/topic":      {},
 
