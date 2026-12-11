@@ -364,18 +364,14 @@ twice (QoS 1 allows both).
 
 # Operations (not conformance)
 
-## The broker stops reconnecting to NATS after a few minutes without it
+## Nothing says the broker is off NATS
 
 **Blocked by:** nothing.
 
-**Symptom:** once NATS is back, the process is still up and the MQTT port still accepts clients, but the broker is
-no longer on NATS: a QoS 1 publish is refused with 0x83 ("the message could not be queued") and the log says
-`nats: connection closed`. Only a restart recovers it, and a TCP health check does not notice.
-**Trigger:** every NATS server unreachable for longer than nats.go's default budget, 60 attempts 2 s apart per
-server (about two minutes). `cmd/natsmqtt5` sets neither `nats.MaxReconnects` nor a closed handler.
-**Established:** 2026-12-10, v1.2.2 and `main` at 39c2154: broker against a local `nats-server` stopped for 180 s
-and restarted, then one QoS 1 publish. To fix: reconnect without limit (or exit when the connection closes), with a
-test that holds NATS down past the budget.
+**Symptom:** while NATS is down the broker accepts MQTT connections and logs nothing about the connection itself, so
+a TCP health check passes and the first sign is a refused publish. **Trigger:** any NATS outage. **Established:** by
+reading `broker.go`: no disconnect or reconnect handler is set unless `-reconnect-catch-up` is on, and those do not
+log. To fix: log both events, and offer a health endpoint that fails while disconnected.
 
 ## The program cannot authenticate or authorize clients
 
