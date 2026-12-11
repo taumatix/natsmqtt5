@@ -156,10 +156,11 @@ logging at info when it comes up. The settings:
 | Flag | Environment | Effect |
 |---|---|---|
 | `-offline-queue-max-age` | `NATSMQTT5_OFFLINE_QUEUE_MAX_AGE` | How long a queued message is kept (default 24h) |
+| `-replicas` | `NATSMQTT5_REPLICAS` | JetStream replicas, 1 to 5. With 0 a new asset gets 1 and an existing one keeps its count |
 | `-offline-queue` | `NATSMQTT5_OFFLINE_QUEUE=true` | Require the queue: fail to start without it |
 | `-no-offline-queue` | `NATSMQTT5_NO_OFFLINE_QUEUE=true` | Off |
 
-The queue's stream uses file storage and 1 replica; neither is settable from the command.
+The queue's stream uses file storage, which is not settable from the command. Its replica count is `-replicas`.
 
 **Without the queue (no JetStream, or `-no-offline-queue`)** the broker holds the QoS 1 and 2 messages
 published while a session is away in its own memory, up to
@@ -273,7 +274,7 @@ message again. It implies the offline queue (the broker will not start without i
 with `-no-offline-queue`. The default is off.
 
 What the guarantee is: an acknowledged message is in the queue stream (for `-offline-queue-max-age`, to
-the stream's replication, which the command leaves at 1 replica) and the NATS server has routed the live copy. A session that was away gets
+the stream's replication, set with `-replicas`) and the NATS server has routed the live copy. A session that was away gets
 it from the queue; a connected subscriber gets it once, as without the option.
 
 What it is not: live delivery stays core NATS, at most once per hop, so a connected subscriber whose
@@ -413,7 +414,7 @@ Present 0 whether or not the sweep has run.
 
 Turn it on with `-persistent-sessions` or `NATSMQTT5_PERSISTENT_SESSIONS=true`; it is off by default. Every broker
 that should share sessions needs it set, and needs the same `-stream-prefix`, since that names the
-bucket. The bucket uses file storage and 1 replica; neither is settable from the command.
+bucket. The bucket uses file storage, which is not settable from the command; its replica count is `-replicas`.
 
 The subscription set is mirrored into a JetStream key-value bucket
 (`MQTT5_sessions` by default), keyed by Client Identifier. A CONNECT claims the

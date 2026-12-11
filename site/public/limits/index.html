@@ -72,8 +72,7 @@
 <p>Operations:</p>
 <ul>
 <li>No authentication or authorization (<a href="/security/">Security</a>).</li>
-<li>Stops reconnecting to NATS after a long outage (<a href="/operate/#nats-outages">NATS outages</a>).</li>
-<li>JetStream assets are created with one replica, and a restart undoes a higher count (<a href="/operate/#jetstream-storage">JetStream storage</a>).</li>
+<li>v1.3.0 stops reconnecting to NATS after a long outage, and puts JetStream assets back to one replica at every restart. Both are fixed on the main branch and not yet released (<a href="/operate/#nats-outages">NATS outages</a>, <a href="/operate/#jetstream-storage">JetStream storage</a>).</li>
 <li>No metrics or health endpoint.</li>
 <li>No certificate reload and no WebSocket origin setting.</li>
 <li>The <a href="/configuration/#fixed-limits">fixed limits</a>, including a one-hour cap on session expiry.</li>

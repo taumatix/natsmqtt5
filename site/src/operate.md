@@ -63,7 +63,7 @@ The broker creates these, with `-stream-prefix` `MQTT5`:
 | `KV_MQTT5_sessions` | session state | with `-persistent-sessions` |
 | `KV_MQTT5_inflight` | large unacknowledged messages with no queued copy | when first needed |
 
-All use file storage and **one replica**, and there is no flag to change that. Raising the count with `nats stream edit --replicas 3` does not last: in a test on a three-server cluster, restarting the broker put the streams back to one replica. Losing the server that holds a stream loses the stream, so back up what you cannot lose.
+All use file storage. A new asset gets one replica, or the count of `-replicas`; an existing one keeps the count it has. On v1.3.0 and earlier there is no such flag and a restart puts every asset back to one replica, even after `nats stream edit --replicas 3` (seen on a three-server cluster). With one replica, losing the server that holds a stream loses the stream, so back up what you cannot lose.
 
 ## Without JetStream
 

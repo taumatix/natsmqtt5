@@ -21,6 +21,7 @@ import (
 
 	"github.com/taumatix/natsmqtt5/internal/domains/cluster"
 	"github.com/taumatix/natsmqtt5/internal/domains/packet"
+	"github.com/taumatix/natsmqtt5/internal/jsassets"
 )
 
 // MaxPersistentClientIDLen caps the Client Identifier a broker with
@@ -399,7 +400,7 @@ func Open(ctx context.Context, js jetstream.JetStream, nc *nats.Conn, opts Confi
 		Bucket:      bucket,
 		Description: "MQTT v5 session state held by natsmqtt5",
 		Storage:     opts.Storage,
-		Replicas:    opts.Replicas,
+		Replicas:    jsassets.BucketReplicas(ctx, js, bucket, opts.Replicas),
 		// A session needs its current state and nothing else, and history costs
 		// storage on every reconnect.
 		History: 1,
@@ -701,7 +702,7 @@ func (s *Store) BlobBucket(ctx context.Context, create bool) (jetstream.KeyValue
 			Bucket:      s.blobName,
 			Description: "Payloads of unacknowledged MQTT v5 messages too large for a session record, held by natsmqtt5",
 			Storage:     s.blobStorage,
-			Replicas:    s.blobReplicas,
+			Replicas:    jsassets.BucketReplicas(ctx, s.js, s.blobName, s.blobReplicas),
 			History:     1,
 			TTL:         blobTTL(s.MaxSessionExpiry),
 		})

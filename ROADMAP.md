@@ -384,26 +384,13 @@ SCRAM-SHA-256 in `auth/scram`) and `Broker.Reauthorize`; they could only be reac
 which stopped being offered when the broker became a program. Until the command configures them they are tested
 code that no deployment can run.
 
-## A restart puts the JetStream assets back to one replica
-
-**Blocked by:** nothing.
-
-**Symptom:** a stream raised with `nats stream edit --replicas 3` is back to 1 replica after the broker restarts,
-silently, so a deployment that believes it is replicated loses retained and queued messages with one server's disk.
-**Trigger:** any broker start. The command passes no replica count, and each asset is declared with
-`CreateOrUpdateStream` or `CreateOrUpdateKeyValue`, which applies the default over the operator's value.
-**Established:** 2026-12-10, v1.2.2 and `main` at 39c2154, on a local three-server cluster: `MQTT5_retained` and
-`MQTT5_queue` went 1, edited to 3, restart, 1. The key-value buckets are declared the same way (read in the code,
-not run). To fix: leave an existing asset's replica count alone unless a setting asks for one, and add the setting
-("Settings only an embedding application could change").
-
 ## Settings only an embedding application could change
 
 **Blocked by:** nothing.
 
 The command never sets 26 fields of `broker.Options`, among them `ReceiveMaximum`, `MaximumPacketSize`,
-`MaxSessionExpiry`, `ConnectTimeout`, `SharedHoldLimit`, `WebSocketOriginPatterns` and every stream's storage and
-replica count (so a clustered deployment cannot ask for 3 replicas). For each: add a flag, or delete the field and
+`MaxSessionExpiry`, `ConnectTimeout`, `SharedHoldLimit`, `WebSocketOriginPatterns` and every stream's storage
+(`-replicas` sets the replica count for all of them, and a restart keeps an existing asset's). For each: add a flag, or delete the field and
 keep its default. The `Pin*` fields can fold into the plain settings at the same time, since only Go code needed
 to tell "unset" from false.
 

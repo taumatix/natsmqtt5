@@ -42,6 +42,7 @@ In the container image, pass flags after the image name or set variables with `-
 | `-offline-queue` | `false` | Fail to start if the offline queue cannot be created. The queue is on anyway when JetStream is in use. |
 | `-no-offline-queue` | `false` | Hold messages for away sessions in memory only |
 | `-offline-queue-max-age` | `24h0m0s` | How long a queued message is kept |
+| `-replicas` | `0` | JetStream replicas for the assets the broker creates, 1 to 5. With 0 a new asset gets one and an existing one keeps the count it has. Needs the next release. |
 | `-away-buffer-messages` | `0` (1000) | Without the queue, messages held in memory per away session, at most 2048. Negative holds none. |
 | `-close-behind-clients` | `false` | Without the queue, disconnect a client that falls 2048 messages behind, with reason `0x97` |
 | `-durable-publish` | `false` | Acknowledge QoS 1 and 2 only once the message is stored and routed. See [durability](/operate/#durability). |

@@ -47,6 +47,8 @@ Usage of natsmqtt5:
     	queue a message a plain NATS client publishes on a live subject with an Mqtt5-Qos header of 1 or 2, by having a broker publish it again with an id; plain subscribers see it twice, the broker liveness subject moves to <subject-prefix>$broker.<id>.ping (allow it in NATS permissions), and every broker must agree on this setting (default true)
   -reconnect-catch-up
     	after the broker's NATS connection comes back, send each connected session the QoS 1 and 2 messages published while it was down, from the offline queue
+  -replicas int
+    	JetStream replicas for the assets the broker creates (1 to 5); 0 gives a new asset one and leaves an existing one at the count it has
   -restrict-dollar-topics
     	refuse publishes and subscriptions on topics starting with $ (MQTT 5.0 section 4.7.2), except $share/ subscriptions; give =false to allow them (default true)
   -retained-verify-interval duration

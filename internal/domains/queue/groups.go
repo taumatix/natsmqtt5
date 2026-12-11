@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"github.com/nats-io/nats.go/jetstream"
 	"github.com/taumatix/natsmqtt5/internal/domains/topic"
+	"github.com/taumatix/natsmqtt5/internal/jsassets"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -313,11 +314,12 @@ type Members struct {
 
 func newShareMembers(ctx context.Context, js jetstream.JetStream, opts Config) (*Members, error) {
 	ttl := opts.MaxSessionExpiry + ShareMemberSlack
+	bucket := opts.StreamPrefix + "_share_members"
 	kv, err := js.CreateOrUpdateKeyValue(ctx, jetstream.KeyValueConfig{
-		Bucket:      opts.StreamPrefix + "_share_members",
+		Bucket:      bucket,
 		Description: "Sessions subscribed to each shared subscription, kept by natsmqtt5",
 		Storage:     opts.Storage,
-		Replicas:    opts.Replicas,
+		Replicas:    jsassets.BucketReplicas(ctx, js, bucket, opts.Replicas),
 		History:     1,
 		TTL:         ttl,
 	})

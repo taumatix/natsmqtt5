@@ -588,15 +588,6 @@ func (o Options) resolve() (*resolved, error) {
 	if r.OfflineQueueRewind <= 0 {
 		r.OfflineQueueRewind = 10 * time.Second
 	}
-	if r.OfflineQueueReplicas == 0 {
-		r.OfflineQueueReplicas = 1
-	}
-	if r.RetainedReplicas == 0 {
-		r.RetainedReplicas = 1
-	}
-	if r.SessionReplicas == 0 {
-		r.SessionReplicas = 1
-	}
 
 	r.receiveMaximum = o.ReceiveMaximum
 	if r.receiveMaximum == 0 {
