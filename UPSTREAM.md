@@ -59,9 +59,13 @@ controls. This file says which versions it was built and checked against.
 - name: paho-golang
   kind: github-release
   repo: eclipse-paho/paho.golang
-  tag: v0.23.0
-  checked: 2026-11-23
-  note: the third-party MQTT client the end-to-end tests drive the broker with
+  tag: v0.24.0
+  checked: 2026-12-12
+  note: >-
+    the third-party MQTT client the end-to-end tests drive the broker with. Only the tests
+    import it. v0.24.0 (2026-11-24) resolves inbound topic aliases before delivery, fixes
+    drops during a QoS 1 or 2 exchange and needs Go 1.26.0, which go.mod already requires;
+    the suite passes on it.
 ```
 
 ## What each pin means
