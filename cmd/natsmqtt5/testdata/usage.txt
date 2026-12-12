@@ -85,6 +85,8 @@ Usage of natsmqtt5:
     	how often to look for Wills whose broker has died, with -durable-wills; 0 means 5s
   -ws-listen string
     	address to accept MQTT over WebSocket on (for example :8083); empty serves none
+  -ws-origin string
+    	comma-separated Origin hosts (path.Match patterns such as app.example.com or *.example.com) a browser page may connect from besides the broker's own host; a client with no Origin header is always accepted. Empty allows no other host
   -ws-path string
     	URL path the WebSocket handler is mounted at (default "/mqtt")
 

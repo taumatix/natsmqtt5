@@ -15,6 +15,7 @@ In the container image, pass flags after the image name or set variables with `-
 | `-listen` | `:1883` | MQTT listener |
 | `-ws-listen` | | MQTT over WebSocket listener, for example `:8083`. Empty serves none. |
 | `-ws-path` | `/mqtt` | WebSocket URL path. Must start with `/`. |
+| `-ws-origin` | | Comma-separated `Origin` hosts (patterns such as `app.example.com` or `*.example.com`) a browser page may connect from besides the broker's own host. Empty allows no other host. |
 | `-health-listen` | | Address for `GET /healthz`, for example `:8084`: 200 while connected to NATS, 503 while not. Empty serves none. |
 | `-tls-cert` | | PEM certificate chain. Both listeners then serve TLS only. |
 | `-tls-key` | | PEM key for `-tls-cert` |

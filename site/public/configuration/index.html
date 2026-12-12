@@ -108,6 +108,11 @@
 <td>WebSocket URL path. Must start with <code>/</code>.</td>
 </tr>
 <tr>
+<td><code>-ws-origin</code></td>
+<td></td>
+<td>Comma-separated <code>Origin</code> hosts (patterns such as <code>app.example.com</code> or <code>*.example.com</code>) a browser page may connect from besides the broker's own host. Empty allows no other host.</td>
+</tr>
+<tr>
 <td><code>-health-listen</code></td>
 <td></td>
 <td>Address for <code>GET /healthz</code>, for example <code>:8084</code>: 200 while connected to NATS, 503 while not. Empty serves none.</td>

@@ -130,8 +130,8 @@ The connection joins the same broker, sessions and subscriptions as the TCP list
 `-listen` (`mqtts://`) serve TLS; there is no certificate reload, so restart the command to rotate.
 
 The broker negotiates the `mqtt` subprotocol and closes a client that offers none, and closes one that
-sends a text frame (MQTT-5.0 section 6). A browser's `Origin` must match the request's host; no
-other origin can be allowed from the command. A request without an `Origin` header (any non-browser
+sends a text frame (MQTT-5.0 section 6). A browser's `Origin` must match the request's host, or a pattern in
+`-ws-origin` (`NATSMQTT5_WS_ORIGIN`, comma-separated, such as `app.example.com,*.example.net`). A request without an `Origin` header (any non-browser
 client) is accepted. On shutdown, WebSocket clients are disconnected with 0x8B like any other. A
 message is read up to the maximum packet size (fixed at 64 MiB) plus 64 KiB (for packets pipelined
 behind it); a larger one is refused with close status 1009 before it is buffered.
