@@ -76,6 +76,8 @@ func parseConfig(args []string, getenv func(string) string, stderr io.Writer) (*
 		receiveMaximum  = fs.Int("receive-maximum", 0, "how many unacknowledged QoS 1 and 2 publishes one client may have in flight, at most 65535; 0 means 1024")
 		maxPacketSize   = fs.Int("maximum-packet-size", 0, "the largest packet accepted from a client, in bytes, at most 268435455 (the MQTT limit); 0 means 64 MiB")
 		connectTimeout  = fs.Duration("connect-timeout", 0, "how long a new connection has to send CONNECT; 0 means 10s")
+		tombstoneTTL    = fs.Duration("retained-tombstone-ttl", 0, "how long the marker left by clearing a retained message is kept before the sweep deletes it; 0 means 24h, negative keeps them for ever (a broker cut off from NATS for longer than this can miss a clear)")
+		queueRewind     = fs.Duration("offline-queue-rewind", 0, "how far before a session's connection ended its resume reads the offline queue, to find a message whose live copy came late; 0 means 10s; a longer rewind costs memory per session and a read of that much queue on every resume")
 		sharedHold      = fs.Duration("shared-hold-limit", 0, "how long a shared-subscription member may hold a QoS 1 message without acknowledging it before it goes back to the group; 0 holds for as long as the session lives")
 		wsListen        = fs.String("ws-listen", "", "address to accept MQTT over WebSocket on (for example :8083); empty serves none")
 		wsPath          = fs.String("ws-path", "/mqtt", "URL path the WebSocket handler is mounted at")
@@ -124,6 +126,7 @@ func parseConfig(args []string, getenv func(string) string, stderr io.Writer) (*
 	}
 	for flagName, d := range map[string]time.Duration{
 		"-max-session-expiry": *maxSessionExp, "-connect-timeout": *connectTimeout, "-shared-hold-limit": *sharedHold,
+		"-offline-queue-rewind": *queueRewind,
 	} {
 		if d < 0 {
 			return nil, fmt.Errorf("%s must not be negative, got %s", flagName, d)
@@ -205,6 +208,8 @@ func parseConfig(args []string, getenv func(string) string, stderr io.Writer) (*
 			ReceiveMaximum:            uint16(*receiveMaximum),
 			MaximumPacketSize:         uint32(*maxPacketSize),
 			ConnectTimeout:            *connectTimeout,
+			RetainedTombstoneTTL:      *tombstoneTTL,
+			OfflineQueueRewind:        *queueRewind,
 			SharedHoldLimit:           *sharedHold,
 			RetainedStorage:           storageType,
 			SessionStorage:            storageType,
