@@ -169,6 +169,8 @@ logging at info when it comes up. The settings:
 | `-connect-timeout` | `NATSMQTT5_CONNECT_TIMEOUT` | How long a new connection has to send CONNECT (default 10s) |
 | `-shared-hold-limit` | `NATSMQTT5_SHARED_HOLD_LIMIT` | How long a shared-subscription member may hold a QoS 1 message unacknowledged (default: as long as the session lives) |
 | `-replicas` | `NATSMQTT5_REPLICAS` | JetStream replicas, 1 to 5. With 0 a new asset gets 1 and an existing one keeps its count |
+| `-retained-tombstone-ttl` | `NATSMQTT5_RETAINED_TOMBSTONE_TTL` | How long the marker left by clearing a retained message is kept before the sweep deletes it: 24h by default, negative for ever. A broker cut off from NATS for longer than this can miss a clear and keep the cleared message until it restarts |
+| `-offline-queue-rewind` | `NATSMQTT5_OFFLINE_QUEUE_REWIND` | How far before a session's connection ended its resume reads the offline queue: 10s by default. Longer finds a message whose live copy came late, and costs memory per session and a read of that much queue on every resume |
 | `-storage` | `NATSMQTT5_STORAGE` | `file` (default) or `memory` for the retained, session and queue assets. Memory loses their data when the NATS server restarts, and an existing asset cannot change storage: delete it first |
 | `-offline-queue` | `NATSMQTT5_OFFLINE_QUEUE=true` | Require the queue: fail to start without it |
 | `-no-offline-queue` | `NATSMQTT5_NO_OFFLINE_QUEUE=true` | Off |
@@ -213,7 +215,7 @@ What it costs and what it does not cover yet:
   250 ms; without an answer the highest queue sequence the broker has seen is used, which can only
   owe the subscription more). A session without a
   cursor (one restored from a record written before it existed, or one that left more than 1024
-  holes or 16384 ids above it) replays from the queue rewind (fixed at 10 seconds) before it
+  holes or 16384 ids above it) replays from the queue rewind (10 seconds, `-offline-queue-rewind`) before it
   was released instead, and starts a cursor once that replay has read the queue to its end. The
   broker waits
   for JetStream to confirm the first before publishing live and acknowledging
@@ -313,7 +315,7 @@ message another broker publishes meanwhile reaches none of its connected session
 nothing sends it later: only a session that was away is replayed. `-reconnect-catch-up`
 (`NATSMQTT5_RECONNECT_CATCH_UP=true`) closes that for QoS 1 and 2 messages
 that have a queue copy. When the connection drops, the broker holds its sessions' live QoS 1 and 2
-copies back; when it is back, each connected session reads the queue from the queue rewind (fixed at 10 seconds)
+copies back; when it is back, each connected session reads the queue from the queue rewind (10 seconds, `-offline-queue-rewind`)
 before the drop, or from just after the newest message the broker had seen if that is earlier (a
 server that died behind an open socket is noticed only when the pings fail). What the session has
 not been sent goes out in stream order, then live delivery resumes, so nothing newer overtakes

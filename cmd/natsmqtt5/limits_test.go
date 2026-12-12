@@ -95,3 +95,26 @@ func TestTheCommandHonoursMaxSessionExpiry(t *testing.T) {
 		"a request under the cap is granted as asked, which the CONNACK does not repeat")
 	assert.Equal(t, uint32(1800), sessionExpiryInConnack(t, ns, "-max-session-expiry", "30m"), "a lower cap cuts it")
 }
+
+func TestTombstoneAndRewindFlags(t *testing.T) {
+	cfg, err := parseConfig(nil, env(nil), io.Discard)
+	require.NoError(t, err)
+	assert.Zero(t, cfg.broker.RetainedTombstoneTTL, "unset keeps the engine's default of 24 hours")
+	assert.Zero(t, cfg.broker.OfflineQueueRewind, "unset keeps the engine's default of 10 seconds")
+
+	cfg, err = parseConfig([]string{"-retained-tombstone-ttl", "72h", "-offline-queue-rewind", "1m"}, env(nil), io.Discard)
+	require.NoError(t, err)
+	assert.Equal(t, 72*time.Hour, cfg.broker.RetainedTombstoneTTL)
+	assert.Equal(t, time.Minute, cfg.broker.OfflineQueueRewind)
+
+	cfg, err = parseConfig([]string{"-retained-tombstone-ttl", "-1s"}, env(nil), io.Discard)
+	require.NoError(t, err)
+	assert.Negative(t, cfg.broker.RetainedTombstoneTTL, "negative keeps tombstones for ever")
+
+	cfg, err = parseConfig(nil, env(map[string]string{"NATSMQTT5_OFFLINE_QUEUE_REWIND": "30s"}), io.Discard)
+	require.NoError(t, err)
+	assert.Equal(t, 30*time.Second, cfg.broker.OfflineQueueRewind)
+
+	_, err = parseConfig([]string{"-offline-queue-rewind", "-5s"}, env(nil), io.Discard)
+	assert.ErrorContains(t, err, "-offline-queue-rewind")
+}

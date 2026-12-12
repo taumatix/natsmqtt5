@@ -45,6 +45,8 @@ Usage of natsmqtt5:
     	require the offline queue, failing to start without it (it is on by default whenever JetStream is used)
   -offline-queue-max-age duration
     	how long a queued message is kept for a disconnected session (default 24h0m0s)
+  -offline-queue-rewind duration
+    	how far before a session's connection ended its resume reads the offline queue, to find a message whose live copy came late; 0 means 10s; a longer rewind costs memory per session and a read of that much queue on every resume
   -outbound-topic-aliases
     	send Topic Aliases to a client that offers a Topic Alias Maximum; give =false to send none (default true)
   -persistent-sessions
@@ -61,6 +63,8 @@ Usage of natsmqtt5:
     	JetStream replicas for the assets the broker creates (1 to 5); 0 gives a new asset one and leaves an existing one at the count it has
   -restrict-dollar-topics
     	refuse publishes and subscriptions on topics starting with $ (MQTT 5.0 section 4.7.2), except $share/ subscriptions; give =false to allow them (default true)
+  -retained-tombstone-ttl duration
+    	how long the marker left by clearing a retained message is kept before the sweep deletes it; 0 means 24h, negative keeps them for ever (a broker cut off from NATS for longer than this can miss a clear)
   -retained-verify-interval duration
     	check every retained message against its stream at least this often, to find a stale entry a short NATS partition left behind; 0 turns it off
   -server-keep-alive int
