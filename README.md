@@ -156,6 +156,11 @@ logging at info when it comes up. The settings:
 | Flag | Environment | Effect |
 |---|---|---|
 | `-offline-queue-max-age` | `NATSMQTT5_OFFLINE_QUEUE_MAX_AGE` | How long a queued message is kept (default 24h) |
+| `-max-session-expiry` | `NATSMQTT5_MAX_SESSION_EXPIRY` | Longest Session Expiry Interval a client can get (default 1h) |
+| `-receive-maximum` | `NATSMQTT5_RECEIVE_MAXIMUM` | Unacknowledged QoS 1 and 2 publishes in flight per client (default 1024, at most 65535) |
+| `-maximum-packet-size` | `NATSMQTT5_MAXIMUM_PACKET_SIZE` | Largest packet accepted from a client, in bytes (default 64 MiB, at most 268435455) |
+| `-connect-timeout` | `NATSMQTT5_CONNECT_TIMEOUT` | How long a new connection has to send CONNECT (default 10s) |
+| `-shared-hold-limit` | `NATSMQTT5_SHARED_HOLD_LIMIT` | How long a shared-subscription member may hold a QoS 1 message unacknowledged (default: as long as the session lives) |
 | `-replicas` | `NATSMQTT5_REPLICAS` | JetStream replicas, 1 to 5. With 0 a new asset gets 1 and an existing one keeps its count |
 | `-offline-queue` | `NATSMQTT5_OFFLINE_QUEUE=true` | Require the queue: fail to start without it |
 | `-no-offline-queue` | `NATSMQTT5_NO_OFFLINE_QUEUE=true` | Off |

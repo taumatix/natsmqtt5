@@ -3,6 +3,8 @@ Usage of natsmqtt5:
     	with no offline queue, how many QoS 1 and 2 messages to hold in memory per session that is away (0 means 1000, negative holds none, at most 2048); a session that overflows is ended and its client told Session Present 0
   -close-behind-clients
     	with no offline queue, disconnect (0x97) a client that is 2048 messages behind instead of silently dropping its QoS 1 and 2 messages; its session is kept to resume unless more was lost than -away-buffer-messages holds
+  -connect-timeout duration
+    	how long a new connection has to send CONNECT; 0 means 10s
   -creds string
     	path to a NATS credentials file
   -durable-publish
@@ -21,6 +23,10 @@ Usage of natsmqtt5:
     	debug, info, warn or error (default "info")
   -max-qos int
     	highest QoS the broker accepts (0, 1 or 2) (default 2)
+  -max-session-expiry duration
+    	the longest Session Expiry Interval a client can get; a longer request is answered with this in the CONNACK; 0 means 1h
+  -maximum-packet-size int
+    	the largest packet accepted from a client, in bytes, at most 268435455 (the MQTT limit); 0 means 64 MiB
   -nats string
     	URL of the NATS server to use (default "nats://127.0.0.1:4222")
   -nats-ingest
@@ -45,6 +51,8 @@ Usage of natsmqtt5:
     	count a message's expiry from when the publishing broker received it (trusts synchronised clocks and that only brokers publish on the subjects)
   -queue-plain-publishes
     	queue a message a plain NATS client publishes on a live subject with an Mqtt5-Qos header of 1 or 2, by having a broker publish it again with an id; plain subscribers see it twice, the broker liveness subject moves to <subject-prefix>$broker.<id>.ping (allow it in NATS permissions), and every broker must agree on this setting (default true)
+  -receive-maximum int
+    	how many unacknowledged QoS 1 and 2 publishes one client may have in flight, at most 65535; 0 means 1024
   -reconnect-catch-up
     	after the broker's NATS connection comes back, send each connected session the QoS 1 and 2 messages published while it was down, from the offline queue
   -replicas int
@@ -57,6 +65,8 @@ Usage of natsmqtt5:
     	override the client's Keep Alive, in seconds; 0 leaves it to the client
   -session-checkpoint-interval duration
     	with -persistent-sessions, how often a connected client's replay position is written to its session record, so a broker that is killed costs a client that long of repeats and not the whole queue; 0 means 1s, negative turns it off
+  -shared-hold-limit duration
+    	how long a shared-subscription member may hold a QoS 1 message without acknowledging it before it goes back to the group; 0 holds for as long as the session lives
   -shared-qos2
     	grant QoS 2 on shared subscriptions; on by default since v1.3.0, give =false to grant QoS 1 as before (default true)
   -stream-prefix string

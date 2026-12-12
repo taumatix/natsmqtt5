@@ -360,3 +360,41 @@ func TestReplicasFlag(t *testing.T) {
 		assert.ErrorContains(t, err, "-replicas must be between 0 and 5", bad)
 	}
 }
+
+// The limits the command used to fix are flags. Zero is each one's default, so an unset flag
+// changes nothing.
+func TestLimitFlags(t *testing.T) {
+	cfg, err := parseConfig([]string{
+		"-max-session-expiry", "24h", "-receive-maximum", "200", "-maximum-packet-size", "1048576",
+		"-connect-timeout", "30s", "-shared-hold-limit", "5m",
+	}, env(nil), io.Discard)
+	require.NoError(t, err)
+	assert.Equal(t, 24*time.Hour, cfg.broker.MaxSessionExpiry)
+	assert.Equal(t, uint16(200), cfg.broker.ReceiveMaximum)
+	assert.Equal(t, uint32(1048576), cfg.broker.MaximumPacketSize)
+	assert.Equal(t, 30*time.Second, cfg.broker.ConnectTimeout)
+	assert.Equal(t, 5*time.Minute, cfg.broker.SharedHoldLimit)
+
+	cfg, err = parseConfig(nil, env(map[string]string{"NATSMQTT5_MAX_SESSION_EXPIRY": "72h"}), io.Discard)
+	require.NoError(t, err)
+	assert.Equal(t, 72*time.Hour, cfg.broker.MaxSessionExpiry)
+
+	cfg, err = parseConfig(nil, env(nil), io.Discard)
+	require.NoError(t, err)
+	assert.Zero(t, cfg.broker.MaxSessionExpiry)
+	assert.Zero(t, cfg.broker.ReceiveMaximum)
+	assert.Zero(t, cfg.broker.MaximumPacketSize)
+	assert.Zero(t, cfg.broker.ConnectTimeout)
+	assert.Zero(t, cfg.broker.SharedHoldLimit)
+
+	for flag, bad := range map[string]string{
+		"-max-session-expiry":  "-1s",
+		"-receive-maximum":     "65536",
+		"-maximum-packet-size": "268435456",
+		"-connect-timeout":     "-1s",
+		"-shared-hold-limit":   "-1s",
+	} {
+		_, err = parseConfig([]string{flag, bad}, env(nil), io.Discard)
+		assert.ErrorContains(t, err, flag, bad)
+	}
+}

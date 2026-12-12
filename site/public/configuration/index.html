@@ -217,6 +217,31 @@
 <td>How long a queued message is kept</td>
 </tr>
 <tr>
+<td><code>-max-session-expiry</code></td>
+<td><code>0</code> (1 h)</td>
+<td>The longest Session Expiry Interval a client can get. A longer request is answered with this in the CONNACK. Needs the next release.</td>
+</tr>
+<tr>
+<td><code>-receive-maximum</code></td>
+<td><code>0</code> (1024)</td>
+<td>Unacknowledged QoS 1 and 2 publishes one client may have in flight, at most 65535. Needs the next release.</td>
+</tr>
+<tr>
+<td><code>-maximum-packet-size</code></td>
+<td><code>0</code> (64 MiB)</td>
+<td>The largest packet accepted from a client, in bytes, at most 268435455. Needs the next release.</td>
+</tr>
+<tr>
+<td><code>-connect-timeout</code></td>
+<td><code>0</code> (10 s)</td>
+<td>How long a new connection has to send CONNECT. Needs the next release.</td>
+</tr>
+<tr>
+<td><code>-shared-hold-limit</code></td>
+<td><code>0</code> (no limit)</td>
+<td>How long a shared-subscription member may hold a QoS 1 message unacknowledged before it goes back to the group. Needs the next release.</td>
+</tr>
+<tr>
 <td><code>-replicas</code></td>
 <td><code>0</code></td>
 <td>JetStream replicas for the assets the broker creates, 1 to 5. With 0 a new asset gets one and an existing one keeps the count it has. Needs the next release.</td>
@@ -308,11 +333,11 @@
 <tbody>
 <tr>
 <td>Session Expiry Interval a client can get</td>
-<td>1 hour. A longer request is answered with 3600 s in the CONNACK.</td>
+<td>1 hour, or <code>-max-session-expiry</code> after v1.3.0. A longer request is answered with the cap in the CONNACK.</td>
 </tr>
 <tr>
 <td>Receive Maximum (unacknowledged QoS 1 and 2 publishes from one client)</td>
-<td>1024</td>
+<td>1024, or <code>-receive-maximum</code> after v1.3.0</td>
 </tr>
 <tr>
 <td>Topic Alias Maximum accepted from clients</td>
@@ -320,11 +345,11 @@
 </tr>
 <tr>
 <td>Maximum packet size</td>
-<td>64 MiB</td>
+<td>64 MiB, or <code>-maximum-packet-size</code> after v1.3.0</td>
 </tr>
 <tr>
 <td>Time allowed to send CONNECT</td>
-<td>10 s</td>
+<td>10 s, or <code>-connect-timeout</code> after v1.3.0</td>
 </tr>
 <tr>
 <td>Messages waiting in memory for one connection</td>

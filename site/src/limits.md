@@ -18,7 +18,7 @@ Operations:
 - v1.3.0 stops reconnecting to NATS after a long outage, and puts JetStream assets back to one replica at every restart. Both are fixed on the main branch and not yet released ([NATS outages](/operate/#nats-outages), [JetStream storage](/operate/#jetstream-storage)).
 - No metrics or health endpoint.
 - No certificate reload and no WebSocket origin setting.
-- The [fixed limits](/configuration/#fixed-limits), including a one-hour cap on session expiry.
+- The [fixed limits](/configuration/#fixed-limits). The one-hour cap on session expiry is a flag after v1.3.0.
 
 Delivery:
 
