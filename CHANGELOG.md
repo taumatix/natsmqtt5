@@ -13,6 +13,10 @@ honestly be reconstructed now.
 
 ## [Unreleased]
 
+### Added
+
+- **Five limits are flags.** `-max-session-expiry` (the longest Session Expiry Interval a client can get, one hour until now), `-receive-maximum` (1024), `-maximum-packet-size` (64 MiB), `-connect-timeout` (10 s) and `-shared-hold-limit` (no limit). Zero is each one's default, so nothing changes unless you set one.
+
 ### Fixed
 
 - **A restart keeps the replica count of the JetStream assets.** It put every stream and bucket back to one replica, even after `nats stream edit --replicas 3`. `-replicas` is new: it sets the count for assets the broker creates, 1 to 5. Without it a new asset gets one and an existing one keeps what it has.

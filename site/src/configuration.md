@@ -42,6 +42,11 @@ In the container image, pass flags after the image name or set variables with `-
 | `-offline-queue` | `false` | Fail to start if the offline queue cannot be created. The queue is on anyway when JetStream is in use. |
 | `-no-offline-queue` | `false` | Hold messages for away sessions in memory only |
 | `-offline-queue-max-age` | `24h0m0s` | How long a queued message is kept |
+| `-max-session-expiry` | `0` (1 h) | The longest Session Expiry Interval a client can get. A longer request is answered with this in the CONNACK. Needs the next release. |
+| `-receive-maximum` | `0` (1024) | Unacknowledged QoS 1 and 2 publishes one client may have in flight, at most 65535. Needs the next release. |
+| `-maximum-packet-size` | `0` (64 MiB) | The largest packet accepted from a client, in bytes, at most 268435455. Needs the next release. |
+| `-connect-timeout` | `0` (10 s) | How long a new connection has to send CONNECT. Needs the next release. |
+| `-shared-hold-limit` | `0` (no limit) | How long a shared-subscription member may hold a QoS 1 message unacknowledged before it goes back to the group. Needs the next release. |
 | `-replicas` | `0` | JetStream replicas for the assets the broker creates, 1 to 5. With 0 a new asset gets one and an existing one keeps the count it has. Needs the next release. |
 | `-away-buffer-messages` | `0` (1000) | Without the queue, messages held in memory per away session, at most 2048. Negative holds none. |
 | `-close-behind-clients` | `false` | Without the queue, disconnect a client that falls 2048 messages behind, with reason `0x97` |
@@ -69,11 +74,11 @@ The command has no flag for these.
 
 | Limit | Value |
 |---|---|
-| Session Expiry Interval a client can get | 1 hour. A longer request is answered with 3600 s in the CONNACK. |
-| Receive Maximum (unacknowledged QoS 1 and 2 publishes from one client) | 1024 |
+| Session Expiry Interval a client can get | 1 hour, or `-max-session-expiry` after v1.3.0. A longer request is answered with the cap in the CONNACK. |
+| Receive Maximum (unacknowledged QoS 1 and 2 publishes from one client) | 1024, or `-receive-maximum` after v1.3.0 |
 | Topic Alias Maximum accepted from clients | 64 |
-| Maximum packet size | 64 MiB |
-| Time allowed to send CONNECT | 10 s |
+| Maximum packet size | 64 MiB, or `-maximum-packet-size` after v1.3.0 |
+| Time allowed to send CONNECT | 10 s, or `-connect-timeout` after v1.3.0 |
 | Messages waiting in memory for one connection | 2048 |
 | Client Identifier with `-persistent-sessions` | 128 bytes |
 | JetStream storage | file, 1 replica ([why this matters](/operate/#jetstream-storage)) |

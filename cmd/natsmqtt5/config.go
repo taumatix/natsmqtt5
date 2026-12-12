@@ -68,6 +68,11 @@ func parseConfig(args []string, getenv func(string) string, stderr io.Writer) (*
 		sharedQoS2      = fs.Bool("shared-qos2", true, "grant QoS 2 on shared subscriptions; on by default since v1.3.0, give =false to grant QoS 1 as before")
 		pubClock        = fs.Bool("publisher-clock-expiry", false, "count a message's expiry from when the publishing broker received it (trusts synchronised clocks and that only brokers publish on the subjects)")
 		keepAlive       = fs.Int("server-keep-alive", 0, "override the client's Keep Alive, in seconds; 0 leaves it to the client")
+		maxSessionExp   = fs.Duration("max-session-expiry", 0, "the longest Session Expiry Interval a client can get; a longer request is answered with this in the CONNACK; 0 means 1h")
+		receiveMaximum  = fs.Int("receive-maximum", 0, "how many unacknowledged QoS 1 and 2 publishes one client may have in flight, at most 65535; 0 means 1024")
+		maxPacketSize   = fs.Int("maximum-packet-size", 0, "the largest packet accepted from a client, in bytes, at most 268435455 (the MQTT limit); 0 means 64 MiB")
+		connectTimeout  = fs.Duration("connect-timeout", 0, "how long a new connection has to send CONNECT; 0 means 10s")
+		sharedHold      = fs.Duration("shared-hold-limit", 0, "how long a shared-subscription member may hold a QoS 1 message without acknowledging it before it goes back to the group; 0 holds for as long as the session lives")
 		wsListen        = fs.String("ws-listen", "", "address to accept MQTT over WebSocket on (for example :8083); empty serves none")
 		wsPath          = fs.String("ws-path", "/mqtt", "URL path the WebSocket handler is mounted at")
 		tlsCert         = fs.String("tls-cert", "", "path to a PEM certificate chain; with -tls-key, the MQTT listener and the -ws-listen one serve TLS (mqtts:// and wss://)")
@@ -101,6 +106,19 @@ func parseConfig(args []string, getenv func(string) string, stderr io.Writer) (*
 	}
 	if *replicas < 0 || *replicas > 5 {
 		return nil, fmt.Errorf("-replicas must be between 0 and 5, got %d", *replicas)
+	}
+	for flagName, d := range map[string]time.Duration{
+		"-max-session-expiry": *maxSessionExp, "-connect-timeout": *connectTimeout, "-shared-hold-limit": *sharedHold,
+	} {
+		if d < 0 {
+			return nil, fmt.Errorf("%s must not be negative, got %s", flagName, d)
+		}
+	}
+	if *receiveMaximum < 0 || *receiveMaximum > 65535 {
+		return nil, fmt.Errorf("-receive-maximum must be between 0 and 65535, got %d", *receiveMaximum)
+	}
+	if *maxPacketSize < 0 || *maxPacketSize > 268435455 {
+		return nil, fmt.Errorf("-maximum-packet-size must be between 0 and 268435455, got %d", *maxPacketSize)
 	}
 	if *keepAlive < 0 || *keepAlive > 65535 {
 		return nil, fmt.Errorf("-server-keep-alive must be between 0 and 65535, got %d", *keepAlive)
@@ -167,6 +185,11 @@ func parseConfig(args []string, getenv func(string) string, stderr io.Writer) (*
 			CloseBehindClients:        *closeBehind,
 			AwayBufferMessages:        *awayBuffer,
 			OfflineQueueMaxAge:        *offlineMaxAge,
+			MaxSessionExpiry:          *maxSessionExp,
+			ReceiveMaximum:            uint16(*receiveMaximum),
+			MaximumPacketSize:         uint32(*maxPacketSize),
+			ConnectTimeout:            *connectTimeout,
+			SharedHoldLimit:           *sharedHold,
 			RetainedReplicas:          *replicas,
 			SessionReplicas:           *replicas,
 			OfflineQueueReplicas:      *replicas,
