@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"github.com/nats-io/nats.go"
+	"github.com/nats-io/nats.go/jetstream"
 	"github.com/taumatix/natsmqtt5/internal/domains/broker"
 	"io"
 	"log/slog"
@@ -66,6 +67,7 @@ func parseConfig(args []string, getenv func(string) string, stderr io.Writer) (*
 		restrictDollar  = fs.Bool("restrict-dollar-topics", true, "refuse publishes and subscriptions on topics starting with $ (MQTT 5.0 section 4.7.2), except $share/ subscriptions; give =false to allow them")
 		outboundAliases = fs.Bool("outbound-topic-aliases", true, "send Topic Aliases to a client that offers a Topic Alias Maximum; give =false to send none")
 		maxQoS          = fs.Int("max-qos", 2, "highest QoS the broker accepts (0, 1 or 2)")
+		storage         = fs.String("storage", "file", "where the JetStream assets the broker creates keep their data: file or memory; memory loses retained messages, sessions and queued messages when the NATS server restarts, and an existing asset cannot change storage")
 		replicas        = fs.Int("replicas", 0, "JetStream replicas for the assets the broker creates (1 to 5); 0 gives a new asset one and leaves an existing one at the count it has")
 		sharedQoS2      = fs.Bool("shared-qos2", true, "grant QoS 2 on shared subscriptions; on by default since v1.3.0, give =false to grant QoS 1 as before")
 		pubClock        = fs.Bool("publisher-clock-expiry", false, "count a message's expiry from when the publishing broker received it (trusts synchronised clocks and that only brokers publish on the subjects)")
@@ -107,6 +109,15 @@ func parseConfig(args []string, getenv func(string) string, stderr io.Writer) (*
 	}
 	if *maxQoS < 0 || *maxQoS > 2 {
 		return nil, fmt.Errorf("-max-qos must be 0, 1 or 2, got %d", *maxQoS)
+	}
+	var storageType jetstream.StorageType
+	switch *storage {
+	case "file":
+		storageType = jetstream.FileStorage
+	case "memory":
+		storageType = jetstream.MemoryStorage
+	default:
+		return nil, fmt.Errorf("-storage must be file or memory, got %q", *storage)
 	}
 	if *replicas < 0 || *replicas > 5 {
 		return nil, fmt.Errorf("-replicas must be between 0 and 5, got %d", *replicas)
@@ -195,6 +206,9 @@ func parseConfig(args []string, getenv func(string) string, stderr io.Writer) (*
 			MaximumPacketSize:         uint32(*maxPacketSize),
 			ConnectTimeout:            *connectTimeout,
 			SharedHoldLimit:           *sharedHold,
+			RetainedStorage:           storageType,
+			SessionStorage:            storageType,
+			OfflineQueueStorage:       storageType,
 			RetainedReplicas:          *replicas,
 			SessionReplicas:           *replicas,
 			OfflineQueueReplicas:      *replicas,

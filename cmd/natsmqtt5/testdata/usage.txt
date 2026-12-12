@@ -71,6 +71,8 @@ Usage of natsmqtt5:
     	how long a shared-subscription member may hold a QoS 1 message without acknowledging it before it goes back to the group; 0 holds for as long as the session lives
   -shared-qos2
     	grant QoS 2 on shared subscriptions; on by default since v1.3.0, give =false to grant QoS 1 as before (default true)
+  -storage string
+    	where the JetStream assets the broker creates keep their data: file or memory; memory loses retained messages, sessions and queued messages when the NATS server restarts, and an existing asset cannot change storage (default "file")
   -stream-prefix string
     	name prefix for the JetStream assets (default "MQTT5")
   -subject-prefix string

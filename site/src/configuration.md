@@ -50,6 +50,7 @@ In the container image, pass flags after the image name or set variables with `-
 | `-connect-timeout` | `0` (10 s) | How long a new connection has to send CONNECT. Needs the next release. |
 | `-shared-hold-limit` | `0` (no limit) | How long a shared-subscription member may hold a QoS 1 message unacknowledged before it goes back to the group. Needs the next release. |
 | `-replicas` | `0` | JetStream replicas for the assets the broker creates, 1 to 5. With 0 a new asset gets one and an existing one keeps the count it has. Needs the next release. |
+| `-storage` | `file` | `file` or `memory` for the retained, session and queue assets. Memory loses their data when the NATS server restarts. An existing asset cannot change storage. |
 | `-away-buffer-messages` | `0` (1000) | Without the queue, messages held in memory per away session, at most 2048. Negative holds none. |
 | `-close-behind-clients` | `false` | Without the queue, disconnect a client that falls 2048 messages behind, with reason `0x97` |
 | `-durable-publish` | `false` | Acknowledge QoS 1 and 2 only once the message is stored and routed. See [durability](/operate/#durability). |

@@ -169,10 +169,11 @@ logging at info when it comes up. The settings:
 | `-connect-timeout` | `NATSMQTT5_CONNECT_TIMEOUT` | How long a new connection has to send CONNECT (default 10s) |
 | `-shared-hold-limit` | `NATSMQTT5_SHARED_HOLD_LIMIT` | How long a shared-subscription member may hold a QoS 1 message unacknowledged (default: as long as the session lives) |
 | `-replicas` | `NATSMQTT5_REPLICAS` | JetStream replicas, 1 to 5. With 0 a new asset gets 1 and an existing one keeps its count |
+| `-storage` | `NATSMQTT5_STORAGE` | `file` (default) or `memory` for the retained, session and queue assets. Memory loses their data when the NATS server restarts, and an existing asset cannot change storage: delete it first |
 | `-offline-queue` | `NATSMQTT5_OFFLINE_QUEUE=true` | Require the queue: fail to start without it |
 | `-no-offline-queue` | `NATSMQTT5_NO_OFFLINE_QUEUE=true` | Off |
 
-The queue's stream uses file storage, which is not settable from the command. Its replica count is `-replicas`.
+The queue's stream uses file storage unless `-storage memory` is set. Its replica count is `-replicas`.
 
 **Without the queue (no JetStream, or `-no-offline-queue`)** the broker holds the QoS 1 and 2 messages
 published while a session is away in its own memory, up to
@@ -426,7 +427,7 @@ Present 0 whether or not the sweep has run.
 
 Turn it on with `-persistent-sessions` or `NATSMQTT5_PERSISTENT_SESSIONS=true`; it is off by default. Every broker
 that should share sessions needs it set, and needs the same `-stream-prefix`, since that names the
-bucket. The bucket uses file storage, which is not settable from the command; its replica count is `-replicas`.
+bucket. The bucket uses file storage unless `-storage memory` is set; its replica count is `-replicas`.
 
 The subscription set is mirrored into a JetStream key-value bucket
 (`MQTT5_sessions` by default), keyed by Client Identifier. A CONNECT claims the
