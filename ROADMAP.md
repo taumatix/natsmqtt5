@@ -379,8 +379,8 @@ code that no deployment can run.
 
 **Blocked by:** nothing.
 
-The command never sets 21 fields of `broker.Options` (five became flags 2026-12-12: `ReceiveMaximum`, `MaximumPacketSize`,
-`MaxSessionExpiry`, `ConnectTimeout`, `SharedHoldLimit`), among them `WebSocketOriginPatterns` and every stream's storage
+The command never sets 20 fields of `broker.Options` (six became flags 2026-12-12: `ReceiveMaximum`, `MaximumPacketSize`,
+`MaxSessionExpiry`, `ConnectTimeout`, `SharedHoldLimit`, `WebSocketOriginPatterns`), among them every stream's storage
 (`-replicas` sets the replica count for all of them, and a restart keeps an existing asset's). For each: add a flag, or delete the field and
 keep its default. The `Pin*` fields can fold into the plain settings at the same time, since only Go code needed
 to tell "unset" from false.

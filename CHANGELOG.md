@@ -15,6 +15,7 @@ honestly be reconstructed now.
 
 ### Added
 
+- **`-ws-origin` lets a browser page on another host connect.** The WebSocket listener refused every `Origin` that was not its own host, with no way to allow another, so a page served from `app.example.com` could not reach a broker on `mqtt.example.com`. `-ws-origin app.example.com,*.example.net` (`NATSMQTT5_WS_ORIGIN`) names the hosts, as `path.Match` patterns. Unset, nothing changes.
 - **`-health-listen` and a log line when NATS goes away.** The broker kept accepting MQTT connections
   through a NATS outage and said nothing, so a TCP check on the MQTT port passed and the first sign was a
   refused publish. It now logs a warning when the connection drops and an info line when it returns, with

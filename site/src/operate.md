@@ -71,7 +71,7 @@ All use file storage. A new asset gets one replica, or the count of `-replicas`;
 
 ## WebSocket
 
-`-ws-listen :8083` serves MQTT over WebSocket at `/mqtt`. Clients must offer the `mqtt` subprotocol. A browser page is accepted only if its `Origin` host matches the host it connects to; any other origin gets HTTP 403 and there is no flag to allow it. Serve the page and the broker behind one hostname through a reverse proxy. Clients that send no `Origin` header are accepted.
+`-ws-listen :8083` serves MQTT over WebSocket at `/mqtt`. Clients must offer the `mqtt` subprotocol. A browser page is accepted only if its `Origin` host matches the host it connects to; any other origin gets HTTP 403. `-ws-origin app.example.com,*.example.net` (`NATSMQTT5_WS_ORIGIN`) names other hosts a page may come from, as `path.Match` patterns; `*` allows every host, which is only safe when the broker's authentication is what protects it, and the command has none. Serving the page and the broker behind one hostname needs no flag. Clients that send no `Origin` header are accepted.
 
 ## Health check
 
