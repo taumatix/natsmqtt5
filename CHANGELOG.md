@@ -15,6 +15,11 @@ honestly be reconstructed now.
 
 ### Added
 
+- **`-health-listen` and a log line when NATS goes away.** The broker kept accepting MQTT connections
+  through a NATS outage and said nothing, so a TCP check on the MQTT port passed and the first sign was a
+  refused publish. It now logs a warning when the connection drops and an info line when it returns, with
+  no flag needed. `-health-listen :8084` (`NATSMQTT5_HEALTH_LISTEN`) serves `GET /healthz`: 200 while
+  connected to NATS, 503 while not. The endpoint has no TLS and no authentication.
 - **Five limits are flags.** `-max-session-expiry` (the longest Session Expiry Interval a client can get, one hour until now), `-receive-maximum` (1024), `-maximum-packet-size` (64 MiB), `-connect-timeout` (10 s) and `-shared-hold-limit` (no limit). Zero is each one's default, so nothing changes unless you set one.
 
 ### Fixed

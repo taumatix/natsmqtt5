@@ -136,6 +136,13 @@ client) is accepted. On shutdown, WebSocket clients are disconnected with 0x8B l
 message is read up to the maximum packet size (fixed at 64 MiB) plus 64 KiB (for packets pipelined
 behind it); a larger one is refused with close status 1009 before it is buffered.
 
+## Health check
+
+While NATS is down the broker still accepts MQTT connections, so a TCP check on `-listen` passes.
+`-health-listen :8084` (`NATSMQTT5_HEALTH_LISTEN`) serves `GET /healthz` instead: 200 while the broker
+is connected to NATS, 503 while it is not. The listener is plain HTTP and answers anyone who can reach
+it. The broker logs a warning when the NATS connection drops and an info line when it comes back.
+
 ## Offline queue
 
 Core NATS delivers a message to whoever is subscribed when it is published and

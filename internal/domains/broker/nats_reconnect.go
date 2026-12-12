@@ -303,3 +303,9 @@ func (s *session) catchUpFloor(from uint64) uint64 {
 	}
 	return from
 }
+
+// NATSConnected reports whether the broker's connection to NATS is up. A health check
+// should fail while it is not: the broker keeps accepting MQTT connections without it.
+func (b *Broker) NATSConnected() bool {
+	return b.nc != nil && b.nc.IsConnected()
+}

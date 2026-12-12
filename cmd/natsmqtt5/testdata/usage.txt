@@ -17,6 +17,8 @@ Usage of natsmqtt5:
     	keep Will Messages in JetStream so the Will of a killed broker is published by a surviving one; on whenever JetStream is in use, give =false to keep Wills in memory (default true)
   -escape-nats-wildcards
     	accept topics containing *, >, spaces and other whitespace by escaping them in the NATS subject (not readable by nats-server's own MQTT listener; choose before you have data)
+  -health-listen string
+    	address to serve /healthz on (for example :8084): 200 while connected to NATS, 503 while not; empty serves none
   -listen string
     	address to accept MQTT connections on (default ":1883")
   -log-level string

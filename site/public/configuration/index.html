@@ -108,6 +108,11 @@
 <td>WebSocket URL path. Must start with <code>/</code>.</td>
 </tr>
 <tr>
+<td><code>-health-listen</code></td>
+<td></td>
+<td>Address for <code>GET /healthz</code>, for example <code>:8084</code>: 200 while connected to NATS, 503 while not. Empty serves none.</td>
+</tr>
+<tr>
 <td><code>-tls-cert</code></td>
 <td></td>
 <td>PEM certificate chain. Both listeners then serve TLS only.</td>

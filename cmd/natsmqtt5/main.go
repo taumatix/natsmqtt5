@@ -93,6 +93,13 @@ func runContext(ctx context.Context, args []string, getenv func(string) string, 
 	}()
 
 	cfg.broker.Logger.Info("starting", "version", binaryVersion(), "listen", cfg.broker.Listen, "nats", cfg.broker.NATSURL)
+	if cfg.healthListen != "" {
+		stopHealth, err := serveHealth(brk, cfg.healthListen, cfg.broker.Logger)
+		if err != nil {
+			return err
+		}
+		defer stopHealth()
+	}
 	if cfg.wsListen != "" {
 		stopWS, err := serveWebSocket(brk, cfg, cfg.broker.Logger)
 		if err != nil {
