@@ -364,15 +364,6 @@ twice (QoS 1 allows both).
 
 # Operations (not conformance)
 
-## Nothing says the broker is off NATS
-
-**Blocked by:** nothing.
-
-**Symptom:** while NATS is down the broker accepts MQTT connections and logs nothing about the connection itself, so
-a TCP health check passes and the first sign is a refused publish. **Trigger:** any NATS outage. **Established:** by
-reading `broker.go`: no disconnect or reconnect handler is set unless `-reconnect-catch-up` is on, and those do not
-log. To fix: log both events, and offer a health endpoint that fails while disconnected.
-
 ## The program cannot authenticate or authorize clients
 
 **Blocked by:** a decision on what the command offers (a password file, JWT, client certificates, SCRAM, or a

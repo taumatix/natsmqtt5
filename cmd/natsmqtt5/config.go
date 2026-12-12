@@ -27,6 +27,8 @@ type config struct {
 	wsListen string
 	wsPath   string
 	tls      *tls.Config
+	// healthListen is the address of the health endpoint, "" for none.
+	healthListen string
 }
 
 // parseConfig resolves the command line against the environment. An explicit
@@ -75,6 +77,7 @@ func parseConfig(args []string, getenv func(string) string, stderr io.Writer) (*
 		sharedHold      = fs.Duration("shared-hold-limit", 0, "how long a shared-subscription member may hold a QoS 1 message without acknowledging it before it goes back to the group; 0 holds for as long as the session lives")
 		wsListen        = fs.String("ws-listen", "", "address to accept MQTT over WebSocket on (for example :8083); empty serves none")
 		wsPath          = fs.String("ws-path", "/mqtt", "URL path the WebSocket handler is mounted at")
+		healthListen    = fs.String("health-listen", "", "address to serve /healthz on (for example :8084): 200 while connected to NATS, 503 while not; empty serves none")
 		tlsCert         = fs.String("tls-cert", "", "path to a PEM certificate chain; with -tls-key, the MQTT listener and the -ws-listen one serve TLS (mqtts:// and wss://)")
 		tlsKey          = fs.String("tls-key", "", "path to the PEM private key for -tls-cert")
 		logLevel        = fs.String("log-level", "info", "debug, info, warn or error")
@@ -199,11 +202,12 @@ func parseConfig(args []string, getenv func(string) string, stderr io.Writer) (*
 			PublisherClockExpiry:      *pubClock,
 			ServerKeepAlive:           uint16(*keepAlive),
 		},
-		level:       level,
-		showVersion: *showVersion,
-		wsListen:    *wsListen,
-		wsPath:      *wsPath,
-		tls:         tlsConfig,
+		level:        level,
+		showVersion:  *showVersion,
+		wsListen:     *wsListen,
+		wsPath:       *wsPath,
+		healthListen: *healthListen,
+		tls:          tlsConfig,
 	}, nil
 }
 

@@ -73,6 +73,10 @@ All use file storage. A new asset gets one replica, or the count of `-replicas`;
 
 `-ws-listen :8083` serves MQTT over WebSocket at `/mqtt`. Clients must offer the `mqtt` subprotocol. A browser page is accepted only if its `Origin` host matches the host it connects to; any other origin gets HTTP 403 and there is no flag to allow it. Serve the page and the broker behind one hostname through a reverse proxy. Clients that send no `Origin` header are accepted.
 
+## Health check
+
+While NATS is down the broker still accepts MQTT connections, so a TCP check on `-listen` passes through an outage. `-health-listen :8084` serves `GET /healthz`: 200 while the broker is connected to NATS, 503 while it is not. The listener is plain HTTP with no authentication; bind it to an interface the checker can reach and clients cannot. The log gets a warning when the NATS connection drops and an info line when it returns.
+
 ## Upgrading
 
 Read the [changelog](https://github.com/taumatix/natsmqtt5/blob/main/CHANGELOG.md) and [migration notes](https://github.com/taumatix/natsmqtt5/blob/main/MIGRATION.md) first.

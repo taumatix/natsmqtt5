@@ -58,7 +58,7 @@
   </aside>
   <article class="content">
     <h1>Operate</h1>
-    <nav class="toc" aria-label="On this page"><a href="#the-container-image">The container image</a><a href="#nats-outages">NATS outages</a><a href="#several-brokers">Several brokers</a><a href="#durability">Durability</a><a href="#jetstream-storage">JetStream storage</a><a href="#without-jetstream">Without JetStream</a><a href="#websocket">WebSocket</a><a href="#upgrading">Upgrading</a></nav>
+    <nav class="toc" aria-label="On this page"><a href="#the-container-image">The container image</a><a href="#nats-outages">NATS outages</a><a href="#several-brokers">Several brokers</a><a href="#durability">Durability</a><a href="#jetstream-storage">JetStream storage</a><a href="#without-jetstream">Without JetStream</a><a href="#websocket">WebSocket</a><a href="#health-check">Health check</a><a href="#upgrading">Upgrading</a></nav>
     <h2 id="the-container-image">The container image</h2>
 <p><code>ghcr.io/taumatix/natsmqtt5</code> is built for <code>linux/amd64</code> and <code>linux/arm64</code>. A release such as v1.3.0 is tagged <code>:v1.3.0</code>, <code>:1.3.0</code>, <code>:1.3</code> and <code>:latest</code>. The image is distroless: no shell, no package manager, and the broker runs as a non-root user.</p>
 <p>On SIGINT or SIGTERM the broker disconnects its clients with reason <code>0x8B</code> (Server shutting down) and logs <code>shut down cleanly</code>.</p>
@@ -136,6 +136,8 @@
 <p><code>-no-retained</code> without <code>-persistent-sessions</code> runs the broker on core NATS alone. Retained messages are off. Messages for a session that is away are held in the broker's memory (<code>-away-buffer-messages</code>), are lost on restart, and a session that overflows is ended: its next connection gets Session Present 0.</p>
 <h2 id="websocket">WebSocket</h2>
 <p><code>-ws-listen :8083</code> serves MQTT over WebSocket at <code>/mqtt</code>. Clients must offer the <code>mqtt</code> subprotocol. A browser page is accepted only if its <code>Origin</code> host matches the host it connects to; any other origin gets HTTP 403 and there is no flag to allow it. Serve the page and the broker behind one hostname through a reverse proxy. Clients that send no <code>Origin</code> header are accepted.</p>
+<h2 id="health-check">Health check</h2>
+<p>While NATS is down the broker still accepts MQTT connections, so a TCP check on <code>-listen</code> passes through an outage. <code>-health-listen :8084</code> serves <code>GET /healthz</code>: 200 while the broker is connected to NATS, 503 while it is not. The listener is plain HTTP with no authentication; bind it to an interface the checker can reach and clients cannot. The log gets a warning when the NATS connection drops and an info line when it returns.</p>
 <h2 id="upgrading">Upgrading</h2>
 <p>Read the <a href="https://github.com/taumatix/natsmqtt5/blob/main/CHANGELOG.md">changelog</a> and <a href="https://github.com/taumatix/natsmqtt5/blob/main/MIGRATION.md">migration notes</a> first.</p>
 <p><strong>v1.3.0 turns on <code>-shared-qos2</code> and <code>-queue-plain-publishes</code> by default.</strong> To keep the v1.2 behaviour, set both to <code>false</code>.</p>
