@@ -131,7 +131,7 @@
 </tr>
 </tbody>
 </table></div>
-<p>All use file storage. A new asset gets one replica, or the count of <code>-replicas</code>; an existing one keeps the count it has. On v1.3.0 and earlier there is no such flag and a restart puts every asset back to one replica, even after <code>nats stream edit --replicas 3</code> (seen on a three-server cluster). With one replica, losing the server that holds a stream loses the stream, so back up what you cannot lose.</p>
+<p>All use file storage unless <code>-storage memory</code> is set, which keeps them in memory: retained messages, sessions and queued messages are then lost when the NATS server restarts, and an asset that already exists cannot change its storage until it is deleted. A new asset gets one replica, or the count of <code>-replicas</code>; an existing one keeps the count it has. On v1.3.0 and earlier there is no such flag and a restart puts every asset back to one replica, even after <code>nats stream edit --replicas 3</code> (seen on a three-server cluster). With one replica, losing the server that holds a stream loses the stream, so back up what you cannot lose.</p>
 <h2 id="without-jetstream">Without JetStream</h2>
 <p><code>-no-retained</code> without <code>-persistent-sessions</code> runs the broker on core NATS alone. Retained messages are off. Messages for a session that is away are held in the broker's memory (<code>-away-buffer-messages</code>), are lost on restart, and a session that overflows is ended: its next connection gets Session Present 0.</p>
 <h2 id="websocket">WebSocket</h2>

@@ -257,6 +257,11 @@
 <td>JetStream replicas for the assets the broker creates, 1 to 5. With 0 a new asset gets one and an existing one keeps the count it has. Needs the next release.</td>
 </tr>
 <tr>
+<td><code>-storage</code></td>
+<td><code>file</code></td>
+<td><code>file</code> or <code>memory</code> for the retained, session and queue assets. Memory loses their data when the NATS server restarts. An existing asset cannot change storage.</td>
+</tr>
+<tr>
 <td><code>-away-buffer-messages</code></td>
 <td><code>0</code> (1000)</td>
 <td>Without the queue, messages held in memory per away session, at most 2048. Negative holds none.</td>
