@@ -76,6 +76,8 @@ func parseConfig(args []string, getenv func(string) string, stderr io.Writer) (*
 		receiveMaximum  = fs.Int("receive-maximum", 0, "how many unacknowledged QoS 1 and 2 publishes one client may have in flight, at most 65535; 0 means 1024")
 		maxPacketSize   = fs.Int("maximum-packet-size", 0, "the largest packet accepted from a client, in bytes, at most 268435455 (the MQTT limit); 0 means 64 MiB")
 		connectTimeout  = fs.Duration("connect-timeout", 0, "how long a new connection has to send CONNECT; 0 means 10s")
+		aliasMaximum    = fs.Int("topic-alias-maximum", -1, "the highest Topic Alias the broker accepts from a client, advertised in CONNACK (0 to 65535); 0 turns inbound aliases off; unset means 64")
+		sweepInterval   = fs.Duration("session-sweep-interval", 0, "how often the broker discards detached sessions whose Session Expiry Interval has passed, so a session outlives its interval by up to this long; 0 means the default")
 		tombstoneTTL    = fs.Duration("retained-tombstone-ttl", 0, "how long the marker left by clearing a retained message is kept before the sweep deletes it; 0 means 24h, negative keeps them for ever (a broker cut off from NATS for longer than this can miss a clear)")
 		queueRewind     = fs.Duration("offline-queue-rewind", 0, "how far before a session's connection ended its resume reads the offline queue, to find a message whose live copy came late; 0 means 10s; a longer rewind costs memory per session and a read of that much queue on every resume")
 		sharedHold      = fs.Duration("shared-hold-limit", 0, "how long a shared-subscription member may hold a QoS 1 message without acknowledging it before it goes back to the group; 0 holds for as long as the session lives")
@@ -121,12 +123,20 @@ func parseConfig(args []string, getenv func(string) string, stderr io.Writer) (*
 	default:
 		return nil, fmt.Errorf("-storage must be file or memory, got %q", *storage)
 	}
+	var topicAliasMaximum *uint16
+	if *aliasMaximum != -1 {
+		if *aliasMaximum < 0 || *aliasMaximum > 65535 {
+			return nil, fmt.Errorf("-topic-alias-maximum must be between 0 and 65535, got %d", *aliasMaximum)
+		}
+		v := uint16(*aliasMaximum)
+		topicAliasMaximum = &v
+	}
 	if *replicas < 0 || *replicas > 5 {
 		return nil, fmt.Errorf("-replicas must be between 0 and 5, got %d", *replicas)
 	}
 	for flagName, d := range map[string]time.Duration{
 		"-max-session-expiry": *maxSessionExp, "-connect-timeout": *connectTimeout, "-shared-hold-limit": *sharedHold,
-		"-offline-queue-rewind": *queueRewind,
+		"-offline-queue-rewind": *queueRewind, "-session-sweep-interval": *sweepInterval,
 	} {
 		if d < 0 {
 			return nil, fmt.Errorf("%s must not be negative, got %s", flagName, d)
@@ -210,6 +220,8 @@ func parseConfig(args []string, getenv func(string) string, stderr io.Writer) (*
 			ConnectTimeout:            *connectTimeout,
 			RetainedTombstoneTTL:      *tombstoneTTL,
 			OfflineQueueRewind:        *queueRewind,
+			TopicAliasMaximum:         topicAliasMaximum,
+			SessionSweepInterval:      *sweepInterval,
 			SharedHoldLimit:           *sharedHold,
 			RetainedStorage:           storageType,
 			SessionStorage:            storageType,

@@ -71,6 +71,8 @@ Usage of natsmqtt5:
     	override the client's Keep Alive, in seconds; 0 leaves it to the client
   -session-checkpoint-interval duration
     	with -persistent-sessions, how often a connected client's replay position is written to its session record, so a broker that is killed costs a client that long of repeats and not the whole queue; 0 means 1s, negative turns it off
+  -session-sweep-interval duration
+    	how often the broker discards detached sessions whose Session Expiry Interval has passed, so a session outlives its interval by up to this long; 0 means the default
   -shared-hold-limit duration
     	how long a shared-subscription member may hold a QoS 1 message without acknowledging it before it goes back to the group; 0 holds for as long as the session lives
   -shared-qos2
@@ -85,6 +87,8 @@ Usage of natsmqtt5:
     	path to a PEM certificate chain; with -tls-key, the MQTT listener and the -ws-listen one serve TLS (mqtts:// and wss://)
   -tls-key string
     	path to the PEM private key for -tls-cert
+  -topic-alias-maximum int
+    	the highest Topic Alias the broker accepts from a client, advertised in CONNACK (0 to 65535); 0 turns inbound aliases off; unset means 64 (default -1)
   -version
     	print the version and exit
   -will-check-interval duration

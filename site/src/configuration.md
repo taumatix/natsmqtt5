@@ -51,6 +51,8 @@ In the container image, pass flags after the image name or set variables with `-
 | `-shared-hold-limit` | `0` (no limit) | How long a shared-subscription member may hold a QoS 1 message unacknowledged before it goes back to the group. Needs the next release. |
 | `-replicas` | `0` | JetStream replicas for the assets the broker creates, 1 to 5. With 0 a new asset gets one and an existing one keeps the count it has. Needs the next release. |
 | `-storage` | `file` | `file` or `memory` for the retained, session and queue assets. Memory loses their data when the NATS server restarts. An existing asset cannot change storage. |
+| `-topic-alias-maximum` | `64` | The highest Topic Alias the broker accepts from a client, advertised in CONNACK. 0 turns inbound aliases off. |
+| `-session-sweep-interval` | | How often detached sessions past their Session Expiry Interval are discarded. A session outlives its interval by up to this long. |
 | `-retained-tombstone-ttl` | `24h` | How long the marker left by clearing a retained message is kept before the sweep deletes it. Negative keeps them for ever. A broker cut off from NATS for longer can miss a clear. |
 | `-offline-queue-rewind` | `10s` | How far before a session's connection ended its resume reads the offline queue. Longer finds a message whose live copy came late, at a cost in memory per session and a queue read on every resume. |
 | `-away-buffer-messages` | `0` (1000) | Without the queue, messages held in memory per away session, at most 2048. Negative holds none. |
