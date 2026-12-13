@@ -171,7 +171,7 @@ logging at info when it comes up. The settings:
 | `-replicas` | `NATSMQTT5_REPLICAS` | JetStream replicas, 1 to 5. With 0 a new asset gets 1 and an existing one keeps its count |
 | `-retained-tombstone-ttl` | `NATSMQTT5_RETAINED_TOMBSTONE_TTL` | How long the marker left by clearing a retained message is kept before the sweep deletes it: 24h by default, negative for ever. A broker cut off from NATS for longer than this can miss a clear and keep the cleared message until it restarts |
 | `-offline-queue-rewind` | `NATSMQTT5_OFFLINE_QUEUE_REWIND` | How far before a session's connection ended its resume reads the offline queue: 10s by default. Longer finds a message whose live copy came late, and costs memory per session and a read of that much queue on every resume |
-| `-storage` | `NATSMQTT5_STORAGE` | `file` (default) or `memory` for the retained, session and queue assets. Memory loses their data when the NATS server restarts, and an existing asset cannot change storage: delete it first |
+| `-storage` | `NATSMQTT5_STORAGE` | `file` (default) or `memory` for the retained, session and queue assets. Memory loses their data when the NATS server restarts, and an existing asset cannot change storage: the command stops with `stream configuration update can not change storage type`, and the streams must be deleted first |
 | `-offline-queue` | `NATSMQTT5_OFFLINE_QUEUE=true` | Require the queue: fail to start without it |
 | `-no-offline-queue` | `NATSMQTT5_NO_OFFLINE_QUEUE=true` | Off |
 

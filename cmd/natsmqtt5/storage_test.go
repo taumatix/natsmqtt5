@@ -78,3 +78,46 @@ func TestTheCommandCreatesItsAssetsInMemory(t *testing.T) {
 		assert.Equal(t, jetstream.MemoryStorage, info.Config.Storage, info.Config.Name)
 	}
 }
+
+// JetStream does not let an existing stream change its storage type, so starting the command with
+// -storage memory over streams it made with files fails instead of switching them. The docs tell an
+// operator to delete the streams first; this is what they would see.
+func TestSwitchingStorageOverExistingAssetsIsRefused(t *testing.T) {
+	ns := startNATSAt(t, -1, t.TempDir())
+	t.Cleanup(ns.Shutdown)
+	args := func(extra ...string) []string {
+		return append([]string{"-nats", ns.ClientURL(), "-listen", freeAddr(t), "-stream-prefix", "switch", "-persistent-sessions", "-offline-queue", "-log-level", "error"}, extra...)
+	}
+
+	// First run: files, then a clean stop.
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- runContext(ctx, args(), env(nil), io.Discard, io.Discard) }()
+	nc, err := nats.Connect(ns.ClientURL())
+	require.NoError(t, err)
+	defer nc.Close()
+	js, err := jetstream.New(nc)
+	require.NoError(t, err)
+	require.Eventually(t, func() bool {
+		lctx, lcancel := context.WithTimeout(ctx, 3*time.Second)
+		defer lcancel()
+		n := 0
+		for range js.ListStreams(lctx).Info() {
+			n++
+		}
+		return n >= 2
+	}, 15*time.Second, 200*time.Millisecond)
+	cancel()
+	select {
+	case <-done:
+	case <-time.After(10 * time.Second):
+		t.Fatal("the first run did not stop")
+	}
+
+	// Second run, asking for memory.
+	var logs syncBuffer
+	err = runContext(context.Background(), args("-storage", "memory"), env(nil), io.Discard, &logs)
+
+	require.Error(t, err, "the command started over streams it cannot move to memory")
+	assert.ErrorContains(t, err, "can not change storage type", "the message an operator will search for")
+}
