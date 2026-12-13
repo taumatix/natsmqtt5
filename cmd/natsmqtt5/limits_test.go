@@ -118,3 +118,25 @@ func TestTombstoneAndRewindFlags(t *testing.T) {
 	_, err = parseConfig([]string{"-offline-queue-rewind", "-5s"}, env(nil), io.Discard)
 	assert.ErrorContains(t, err, "-offline-queue-rewind")
 }
+
+func TestTopicAliasMaximumAndSweepFlags(t *testing.T) {
+	cfg, err := parseConfig(nil, env(nil), io.Discard)
+	require.NoError(t, err)
+	assert.Nil(t, cfg.broker.TopicAliasMaximum, "unset leaves the engine's default of 64")
+	assert.Zero(t, cfg.broker.SessionSweepInterval)
+
+	cfg, err = parseConfig([]string{"-topic-alias-maximum", "0", "-session-sweep-interval", "5s"}, env(nil), io.Discard)
+	require.NoError(t, err)
+	require.NotNil(t, cfg.broker.TopicAliasMaximum)
+	assert.Zero(t, *cfg.broker.TopicAliasMaximum, "zero is a value: no inbound aliases")
+	assert.Equal(t, 5*time.Second, cfg.broker.SessionSweepInterval)
+
+	cfg, err = parseConfig(nil, env(map[string]string{"NATSMQTT5_TOPIC_ALIAS_MAXIMUM": "200"}), io.Discard)
+	require.NoError(t, err)
+	assert.Equal(t, uint16(200), *cfg.broker.TopicAliasMaximum)
+
+	for _, bad := range [][]string{{"-topic-alias-maximum", "-2"}, {"-topic-alias-maximum", "70000"}, {"-session-sweep-interval", "-1s"}} {
+		_, err := parseConfig(bad, env(nil), io.Discard)
+		assert.Error(t, err, "%v", bad)
+	}
+}

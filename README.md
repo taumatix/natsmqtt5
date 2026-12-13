@@ -171,6 +171,8 @@ logging at info when it comes up. The settings:
 | `-replicas` | `NATSMQTT5_REPLICAS` | JetStream replicas, 1 to 5. With 0 a new asset gets 1 and an existing one keeps its count |
 | `-retained-tombstone-ttl` | `NATSMQTT5_RETAINED_TOMBSTONE_TTL` | How long the marker left by clearing a retained message is kept before the sweep deletes it: 24h by default, negative for ever. A broker cut off from NATS for longer than this can miss a clear and keep the cleared message until it restarts |
 | `-offline-queue-rewind` | `NATSMQTT5_OFFLINE_QUEUE_REWIND` | How far before a session's connection ended its resume reads the offline queue: 10s by default. Longer finds a message whose live copy came late, and costs memory per session and a read of that much queue on every resume |
+| `-topic-alias-maximum` | `NATSMQTT5_TOPIC_ALIAS_MAXIMUM` | The highest Topic Alias the broker accepts from a client, advertised in CONNACK: 0 to 65535, 0 turns inbound aliases off, unset means 64 |
+| `-session-sweep-interval` | `NATSMQTT5_SESSION_SWEEP_INTERVAL` | How often detached sessions past their Session Expiry Interval are discarded; a session outlives its interval by up to this long. Unset means the default |
 | `-storage` | `NATSMQTT5_STORAGE` | `file` (default) or `memory` for the retained, session and queue assets. Memory loses their data when the NATS server restarts, and an existing asset cannot change storage: the command stops with `stream configuration update can not change storage type`, and the streams must be deleted first |
 | `-offline-queue` | `NATSMQTT5_OFFLINE_QUEUE=true` | Require the queue: fail to start without it |
 | `-no-offline-queue` | `NATSMQTT5_NO_OFFLINE_QUEUE=true` | Off |
@@ -422,8 +424,8 @@ one reconnecting to a different broker, or after a restart, has to subscribe
 again.
 
 A session whose client never comes back is dropped once its Session Expiry Interval (capped at
-one hour, not settable from the command) has passed: a sweep, every minute (also fixed),
-unsubscribes it from NATS and forgets it. A session can therefore outlive its interval by up to one
+one hour by default, `-max-session-expiry`) has passed: a sweep, every minute by default
+(`-session-sweep-interval`), unsubscribes it from NATS and forgets it. A session can therefore outlive its interval by up to one
 sweep interval, never fall short of it, and a client that returns after the interval gets Session
 Present 0 whether or not the sweep has run.
 
