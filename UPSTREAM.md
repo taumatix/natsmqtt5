@@ -38,11 +38,15 @@ controls. This file says which versions it was built and checked against.
   kind: github-release
   repo: nats-io/nats-server
   tag: v2.15.3
-  checked: 2026-12-14
+  checked: 2026-12-16
   note: >-
     test-only: the embedded server the end-to-end tests run against. Held at v2.14.5
     from 2026-09-21 until 2026-10-07 because v2.15.0 declares go 1.26.0; the floor
     was raised to Go 1.26 on 2026-10-07 (issue #11), which released the hold.
+    Held at v2.15.3 since 2026-12-16: v2.15.4 (2026-12-15) declares go 1.27.0, and taking
+    it would raise this module's go directive from 1.26 for a test-only dependency; its
+    notes list post-quantum JWT signing, an OCSP clock-skew option and dependency bumps,
+    nothing the tests here use. Release the hold when the floor is raised on purpose.
 
 - name: nats-go
   kind: github-release
