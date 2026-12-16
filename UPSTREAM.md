@@ -39,6 +39,10 @@ controls. This file says which versions it was built and checked against.
   repo: nats-io/nats-server
   tag: v2.15.3
   checked: 2026-12-16
+  hold: >-
+    v2.15.4 declares go 1.27.0 and this module is at go 1.26.0; the server is test-only, so
+    taking it would raise the floor of a shipped program for a dependency users never run.
+    Release the hold when the floor is raised on purpose.
   note: >-
     test-only: the embedded server the end-to-end tests run against. Held at v2.14.5
     from 2026-09-21 until 2026-10-07 because v2.15.0 declares go 1.26.0; the floor
