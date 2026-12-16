@@ -52,6 +52,17 @@ worse on the skewed mix (256: 26%).
 
 # Implemented, with what each left behind
 
+## Settings only an embedding application could change
+
+**Done (2026-12-17):** the entry counted 13 fields of `broker.Options` the command never set. Thirteen became flags on
+2026-12-12 and 2026-12-13, and a recount on 2026-12-17 of the fields of `Options` against `cmd/natsmqtt5` (a field counts as
+reached when the command names it or its `Pin` twin) finds five unreached: `Conn` and `Listener`, which the command builds
+itself, and `Authenticator`, `Authorizer` and `Auther`, which are the entry "The program cannot authenticate or authorize
+clients" under Tier 4. The five defaults that became on by default (`RestrictDollarTopics`, `DurableWills`,
+`QueuePlainPublishes`, `SharedQoS2`, `OutboundTopicAliases`) were already flags, `-restrict-dollar-topics` and the like,
+through their `Pin*` fields. **Left:** the `Pin*` fields could fold into the plain settings, since only Go code needed to
+tell "unset" from false; nothing in the program needs it.
+
 ## A killed broker's sessions end on their own interval
 
 **Done (2026-11-28):** the Tier 3 membership entry said a killed broker's session holding its shared group until the
@@ -374,16 +385,6 @@ accepted and may take over any Client Identifier. The engine implements all thre
 SCRAM-SHA-256 in `auth/scram`) and `Broker.Reauthorize`; they could only be reached by embedding the Go packages,
 which stopped being offered when the broker became a program. Until the command configures them they are tested
 code that no deployment can run.
-
-## Settings only an embedding application could change
-
-**Blocked by:** nothing.
-
-The command never sets 13 fields of `broker.Options` (thirteen became flags on 2026-12-12 and 2026-12-13: `ReceiveMaximum`, `MaximumPacketSize`,
-`MaxSessionExpiry`, `ConnectTimeout`, `SharedHoldLimit`, `WebSocketOriginPatterns`, the three storage types through `-storage`, `RetainedTombstoneTTL`, `OfflineQueueRewind`, `TopicAliasMaximum` and `SessionSweepInterval`;
-`-replicas` sets the replica count for all assets, and a restart keeps an existing asset's). For each: add a flag, or delete the field and
-keep its default. The `Pin*` fields can fold into the plain settings at the same time, since only Go code needed
-to tell "unset" from false.
 
 ## Splitting the engine
 
