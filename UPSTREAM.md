@@ -56,7 +56,7 @@ controls. This file says which versions it was built and checked against.
   kind: github-release
   repo: nats-io/nats.go
   tag: v1.56.0
-  checked: 2026-12-14
+  checked: 2026-12-16
   note: >-
     the NATS client the broker is built on; in the shipped build, not just the tests.
     Held at v1.53.1 from 2026-09-21 until 2026-10-07 because v1.54.0 declares
@@ -68,7 +68,7 @@ controls. This file says which versions it was built and checked against.
   kind: github-release
   repo: eclipse-paho/paho.golang
   tag: v0.24.0
-  checked: 2026-12-14
+  checked: 2026-12-16
   note: >-
     the third-party MQTT client the end-to-end tests drive the broker with. Only the tests
     import it. v0.24.0 (2026-11-24) resolves inbound topic aliases before delivery, fixes
