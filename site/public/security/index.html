@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Security | natsmqtt5</title>
-  <meta name="description" content="What the broker does not authenticate, TLS, and the NATS permissions it needs.">
+  <meta name="description" content="Passwords and client certificates, TLS, and the NATS permissions it needs.">
   <link rel="canonical" href="https://natsmqtt5.taumatix.dev/security/">
   <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
@@ -58,23 +58,31 @@
   </aside>
   <article class="content">
     <h1>Security</h1>
-    <nav class="toc" aria-label="On this page"><a href="#clients-are-not-authenticated">Clients are not authenticated</a><a href="#tls">TLS</a><a href="#nats-login-and-permissions">NATS login and permissions</a><a href="#who-else-can-read-and-write">Who else can read and write</a></nav>
-    <h2 id="clients-are-not-authenticated">Clients are not authenticated</h2>
-<p><strong>The broker accepts every client that can reach its listening ports.</strong> This applies to <code>-listen</code> and <code>-ws-listen</code>.</p>
+    <nav class="toc" aria-label="On this page"><a href="#authenticating-clients">Authenticating clients</a><a href="#tls">TLS</a><a href="#nats-login-and-permissions">NATS login and permissions</a><a href="#who-else-can-read-and-write">Who else can read and write</a></nav>
+    <h2 id="authenticating-clients">Authenticating clients</h2>
+<p><strong>Without the flags below the broker accepts every client that can reach its listening ports.</strong> This applies to <code>-listen</code> and <code>-ws-listen</code>. The flags are on the main branch and not in a release yet; v1.3.0 cannot authenticate a client.</p>
+<p>One port can take passwords and client certificates together:</p>
+<pre><code class="language-sh">natsmqtt5 -nats nats://localhost:4222 -listen :8883 -ws-listen :8084 \
+  -tls-cert server.pem -tls-key server.key \
+  -tls-client-ca clients-ca.pem \
+  -auth-password-file passwords
+</code></pre>
 <ul>
-<li>User name and password in CONNECT are ignored.</li>
-<li>Any client can publish and subscribe on any topic, apart from <code>$</code> topics.</li>
-<li>Any client can take over another's session, with its subscriptions and pending messages, by using its Client Identifier.</li>
-<li>TLS does not check client certificates.</li>
-<li>A CONNECT that names an Authentication Method is refused with <code>0x8C</code>.</li>
+<li><strong>Password.</strong> <code>passwords</code> holds one <code>user:bcrypt-hash</code> line per user, as <code>htpasswd -nB user</code> prints it. A CONNECT with a User Name must carry the matching Password, or it gets <code>0x86</code>. A wrong password is refused even when the client's certificate is valid.</li>
+<li><strong>Client certificate.</strong> A certificate signed by a CA in <code>-tls-client-ca</code> identifies the client by its Common Name, or its first DNS name when the Common Name is empty. A certificate from another CA fails the TLS handshake. The broker asks for a certificate and does not insist on one, so a client with a password can connect without it.</li>
+<li><strong>Neither</strong> gets <code>0x87</code>.</li>
+<li><strong>Client Identifier.</strong> A session belongs to its Client Identifier, so a client that could choose any identifier could take over another client's subscriptions and queued messages. The identifier must be the client's identity or start with the identity and a <code>-</code> (<code>alice</code>, <code>alice-phone</code>). An empty identifier is assigned <code>identity-&lt;random&gt;</code>. <code>-auth-any-client-id</code> lifts the rule.</li>
+<li>Either flag works alone. <code>-tls-client-ca</code> needs <code>-tls-cert</code>. With only <code>-tls-client-ca</code>, the User Name and Password are ignored and the certificate decides.</li>
+<li>The password file and the CA are read at startup. Restart the broker to change them.</li>
 </ul>
-<p>So:</p>
-<ol>
-<li>Make the ports reachable only by clients you trust, with a firewall, a private network or a VPN. A proxy in front can require client certificates for you.</li>
+<p>Limits:</p>
+<ul>
+<li>An authenticated client can still publish and subscribe on any topic, apart from <code>$</code> topics. There is no per-topic authorization.</li>
+<li>A CONNECT that names an Authentication Method is refused with <code>0x8C</code>.</li>
+<li>Without <code>-tls-cert</code>, passwords cross the network in clear text.</li>
 <li>Give the broker its own NATS user with only the permissions below. They limit what the broker, and therefore all MQTT clients together, can reach in NATS.</li>
-</ol>
-<p>Do not put natsmqtt5 on the public internet by itself. Authentication in the command is an open item on the <a href="https://github.com/taumatix/natsmqtt5/blob/main/ROADMAP.md">roadmap</a>.</p>
-<p>If you need per-client authentication today, the v1.2.2 Go package has <code>Authenticator</code>, <code>Authorizer</code> and <code>Auther</code> hooks, which a program of your own can set. v1.3.0 removed the Go packages, so that program stays on v1.2.2.</p>
+</ul>
+<p>Without these flags, make the ports reachable only by clients you trust, with a firewall, a private network or a VPN. Authentication beyond this is an open item on the <a href="https://github.com/taumatix/natsmqtt5/blob/main/ROADMAP.md">roadmap</a>.</p>
 <h2 id="tls">TLS</h2>
 <pre><code class="language-sh">natsmqtt5 -nats nats://localhost:4222 \
   -listen :8883 -ws-listen :8084 \

@@ -102,24 +102,43 @@ natsmqtt5 -nats nats://localhost:4222 -listen :1883
 NATS server with JetStream enabled (or `-no-retained` / `NATSMQTT5_NO_RETAINED=true` to run without
 it).
 
-## Clients are not authenticated
+## Authenticating clients
 
-**The broker accepts every client that can reach its listening port.** The command configures no
-authentication and no authorization, and has no flag for either. This applies to `-listen` and to
-`-ws-listen`.
+**Without the flags below the broker accepts every client that can reach its listening port.** That
+applies to `-listen` and `-ws-listen`, and the flags are on the main branch and not yet in a release
+(v1.3.0 has no way to authenticate a client).
 
-- A CONNECT's username and password are not checked.
-- Any such client can publish and subscribe on any topic, subject to the
-  [`$`-topic restriction](#persistent-sessions).
-- Any such client can take over another client's session, with what that session holds, by using its
-  Client Identifier.
-- `-tls-cert` and `-tls-key` encrypt the connection but do not verify client certificates.
-- A CONNECT that asks for Enhanced Authentication (names an Authentication Method) is refused with
-  `0x8C Bad authentication method`.
+`-auth-password-file` and `-tls-client-ca` can be used together, and one port then takes both kinds of
+client:
 
-Restrict who can reach the listening ports at the network level, and restrict what the broker can do
-in NATS with NATS permissions on the broker's NATS user. Those permissions apply to the broker as a
-whole, not to individual MQTT clients. Tracked in [ROADMAP.md](ROADMAP.md).
+```sh
+natsmqtt5 -nats nats://localhost:4222 -listen :8883 -ws-listen :8084 \
+  -tls-cert server.pem -tls-key server.key \
+  -tls-client-ca clients-ca.pem \
+  -auth-password-file passwords
+```
+
+- **Password.** `passwords` has one `user:bcrypt-hash` line per user, the form `htpasswd -nB user`
+  prints. A CONNECT with a User Name must carry the matching Password, or it gets `0x86 Bad User Name or
+  Password`. A client that sends a wrong password is refused even if its certificate is valid.
+- **Client certificate.** A client may present a certificate signed by a CA in `-tls-client-ca`. Its Common
+  Name (or first DNS name, if the Common Name is empty) is the identity. A certificate from any other CA
+  fails the TLS handshake. The server asks for a certificate but does not require one, so a client with a
+  password can connect without it.
+- **Neither** gets `0x87 Not authorized`.
+- **Client Identifier.** A session belongs to its Client Identifier, so a client that could pick any
+  identifier could take over another client's subscriptions and queued messages. A client must use its
+  identity as the identifier or start it with the identity and a `-` (`alice`, `alice-phone`). An empty
+  identifier is assigned `identity-<random>`. `-auth-any-client-id` lifts this.
+- Either flag alone works too. `-tls-client-ca` needs `-tls-cert`. With only `-tls-client-ca`, a
+  User Name and Password in CONNECT are ignored and the certificate decides.
+- The password file and the CA are read at startup; restart to change them.
+
+What this does not do: every authenticated client can still publish and subscribe on any topic, subject
+to the [`$`-topic restriction](#persistent-sessions); there is no per-topic authorization. A CONNECT that
+asks for Enhanced Authentication is still refused with `0x8C Bad authentication method`. Passwords sent
+without `-tls-cert` cross the network in clear text. NATS permissions on the broker's NATS user apply to
+the broker as a whole, not to individual MQTT clients. Tracked in [ROADMAP.md](ROADMAP.md).
 
 ## MQTT over WebSocket
 

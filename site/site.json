@@ -12,7 +12,7 @@
     {"slug": "get-started", "title": "Get started", "summary": "Start NATS and the broker, send a first message, and see it on the NATS side.", "nav": true},
     {"slug": "configuration", "title": "Configuration", "summary": "Every flag, environment variable, fixed limit and startup error.", "nav": true},
     {"slug": "operate", "title": "Operate", "summary": "NATS outages, several brokers, durability, WebSocket, JetStream storage and upgrades.", "nav": true},
-    {"slug": "security", "title": "Security", "summary": "What the broker does not authenticate, TLS, and the NATS permissions it needs."},
+    {"slug": "security", "title": "Security", "summary": "Passwords and client certificates, TLS, and the NATS permissions it needs."},
     {"slug": "nats", "title": "Working from NATS", "summary": "How topics map to subjects, and how plain NATS clients publish and subscribe."},
     {"slug": "limits", "title": "Limits and conformance", "summary": "Known gaps in v1.3.0, MQTT 5 coverage, versioning and upstream versions."}
   ]

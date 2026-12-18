@@ -1,4 +1,8 @@
 Usage of natsmqtt5:
+  -auth-any-client-id
+    	let an authenticated client use any Client Identifier; by default it must be the client's identity or start with the identity and a '-', since a session belongs to its identifier and another client that takes it over gets its subscriptions and queued messages
+  -auth-password-file string
+    	path to a file of user:bcrypt-hash lines (as htpasswd -nB writes); a client that sends a User Name must send the matching Password
   -away-buffer-messages int
     	with no offline queue, how many QoS 1 and 2 messages to hold in memory per session that is away (0 means 1000, negative holds none, at most 2048); a session that overflows is ended and its client told Session Present 0
   -close-behind-clients
@@ -85,6 +89,8 @@ Usage of natsmqtt5:
     	NATS subject prefix for MQTT traffic (default "mqtt")
   -tls-cert string
     	path to a PEM certificate chain; with -tls-key, the MQTT listener and the -ws-listen one serve TLS (mqtts:// and wss://)
+  -tls-client-ca string
+    	path to PEM CA certificates; with -tls-cert, a client may present a certificate signed by one of them, and its Common Name is its identity. A client without a certificate still connects, so it can use -auth-password-file; with neither a certificate nor a password it is refused
   -tls-key string
     	path to the PEM private key for -tls-cert
   -topic-alias-maximum int

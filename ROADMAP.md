@@ -375,16 +375,20 @@ twice (QoS 1 allows both).
 
 # Operations (not conformance)
 
-## The program cannot authenticate or authorize clients
+## The program authenticates clients, but cannot authorize them or reload
 
-**Blocked by:** a decision on what the command offers (a password file, JWT, client certificates, SCRAM, or a
-call-out over NATS).
+**Done (2026-12-18):** `-auth-password-file` (bcrypt) and `-tls-client-ca` on one listener, with the Client
+Identifier bound to the identity (`cmd/natsmqtt5/auth_test.go`: a real NATS server, TLS sockets and wss).
 
-`cmd/natsmqtt5` sets no `Authenticator`, `Authorizer` or `Auther`, so every client that reaches the port is
-accepted and may take over any Client Identifier. The engine implements all three (`internal/domains/auth`, with
-SCRAM-SHA-256 in `auth/scram`) and `Broker.Reauthorize`; they could only be reached by embedding the Go packages,
-which stopped being offered when the broker became a program. Until the command configures them they are tested
-code that no deployment can run.
+**Left, in this order:**
+
+1. Per-topic authorization. `internal/domains/auth` has the `Authorizer`; the command sets none, so any
+   authenticated client can publish and subscribe on any topic. It needs a rule format (per user or per
+   certificate identity, topic filters with `%u`/`%c` substitution is the usual one) before code.
+2. Reload the password file and the CA on SIGHUP. Today a change means a restart, which drops every client.
+3. SCRAM-SHA-256 through `-auth-password-file`: `auth/scram` exists and the command does not offer it, so
+   a client that cannot send a password over TLS cannot use enhanced authentication.
+4. Revocation: no CRL or OCSP check on client certificates.
 
 ## Splitting the engine
 
