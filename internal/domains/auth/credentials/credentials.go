@@ -1,0 +1,159 @@
+// Package credentials is an [auth.Authenticator] that takes passwords and client certificates on
+// the same listener.
+//
+// It takes whichever a CONNECT brings:
+//
+//   - A User Name and Password, when Users is set. The password must match; a client that sends a
+//     wrong one is refused even when its certificate is valid.
+//   - A client certificate the TLS handshake verified, when Certificates is set. The certificate's
+//     Common Name (else its first DNS name) is the identity. Verifying it is the listener's job
+//     (tls.Config.ClientAuth), this package trusts only a verified chain.
+//
+// A CONNECT with neither is refused.
+package credentials
+
+import (
+	"bufio"
+	"context"
+	"crypto/rand"
+	"crypto/tls"
+	"crypto/x509"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"os"
+	"strings"
+
+	"golang.org/x/crypto/bcrypt"
+
+	"github.com/taumatix/natsmqtt5/internal/domains/auth"
+	"github.com/taumatix/natsmqtt5/internal/domains/packet"
+)
+
+// Authenticator decides a CONNECT from its password or its verified client certificate.
+type Authenticator struct {
+	// Users maps a user name to a bcrypt hash. Nil turns password authentication off: a User Name
+	// and Password in CONNECT are then ignored.
+	Users map[string][]byte
+	// Certificates accepts a verified client certificate as proof of identity.
+	Certificates bool
+	// AnyClientID lets a principal use any Client Identifier. Off, the identifier must be the
+	// identity or the identity, a "-" and a suffix, because a session belongs to its Client
+	// Identifier and not to whoever connected (see [auth.Authenticator]).
+	AnyClientID bool
+}
+
+// dummyHash is compared against when the user is unknown, so a wrong user name costs as much time as
+// a wrong password.
+var dummyHash, _ = bcrypt.GenerateFromPassword([]byte("natsmqtt5"), bcrypt.DefaultCost)
+
+// Authenticate implements [auth.Authenticator].
+func (a *Authenticator) Authenticate(_ context.Context, req *auth.AuthRequest) (*auth.AuthResult, error) {
+	var identity string
+	switch {
+	case a.Users != nil && (req.Username != "" || req.Password != nil):
+		hash, known := a.Users[req.Username]
+		if !known {
+			hash = dummyHash
+		}
+		err := bcrypt.CompareHashAndPassword(hash, req.Password)
+		if !known || err != nil {
+			return nil, &auth.ConnectError{Code: packet.BadUserNameOrPassword}
+		}
+		identity = req.Username
+	case a.Certificates && verifiedClientCert(req.TLS) != nil:
+		identity = certIdentity(verifiedClientCert(req.TLS))
+		if identity == "" {
+			return nil, &auth.ConnectError{Code: packet.NotAuthorized, Reason: "the client certificate names no identity"}
+		}
+	default:
+		return nil, &auth.ConnectError{Code: packet.NotAuthorized}
+	}
+
+	if a.AnyClientID {
+		return &auth.AuthResult{Identity: identity}, nil
+	}
+	switch id := req.ClientID; {
+	case id == "":
+		return &auth.AuthResult{Identity: identity, AssignClientID: identity + "-" + randomSuffix()}, nil
+	case id == identity || strings.HasPrefix(id, identity+"-"):
+		return &auth.AuthResult{Identity: identity}, nil
+	default:
+		return nil, &auth.ConnectError{Code: packet.ClientIdentifierNotValid,
+			Reason: fmt.Sprintf("the Client Identifier must be %q or start with %q", identity, identity+"-")}
+	}
+}
+
+// verifiedClientCert is the leaf certificate the client presented and the handshake verified, or nil.
+func verifiedClientCert(st *tls.ConnectionState) *x509.Certificate {
+	if st == nil || len(st.VerifiedChains) == 0 || len(st.PeerCertificates) == 0 {
+		return nil
+	}
+	return st.PeerCertificates[0]
+}
+
+func certIdentity(c *x509.Certificate) string {
+	if c.Subject.CommonName != "" {
+		return c.Subject.CommonName
+	}
+	if len(c.DNSNames) > 0 {
+		return c.DNSNames[0]
+	}
+	return ""
+}
+
+func randomSuffix() string {
+	b := make([]byte, 8)
+	_, _ = rand.Read(b)
+	return hex.EncodeToString(b)
+}
+
+// LoadUsers reads "user:bcrypt-hash" lines, the form `htpasswd -nB user` writes. Blank lines and
+// lines starting with # are skipped. A line that is not a bcrypt hash fails, so a typo does not
+// become a user nobody can log in as.
+func LoadUsers(path string) (map[string][]byte, error) {
+	f, err := os.Open(path) //nolint:gosec // G304: the path is the operator's -auth-password-file
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = f.Close() }()
+	users := map[string][]byte{}
+	sc := bufio.NewScanner(f)
+	for n := 1; sc.Scan(); n++ {
+		line := strings.TrimSpace(sc.Text())
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		user, hash, ok := strings.Cut(line, ":")
+		if !ok || user == "" {
+			return nil, fmt.Errorf("%s:%d: want user:bcrypt-hash", path, n)
+		}
+		if _, err := bcrypt.Cost([]byte(hash)); err != nil {
+			return nil, fmt.Errorf("%s:%d: the hash for %q is not bcrypt: %w", path, n, user, err)
+		}
+		if _, dup := users[user]; dup {
+			return nil, fmt.Errorf("%s:%d: user %q appears twice", path, n, user)
+		}
+		users[user] = []byte(hash)
+	}
+	if err := sc.Err(); err != nil {
+		return nil, err
+	}
+	if len(users) == 0 {
+		return nil, errors.New("no users in " + path)
+	}
+	return users, nil
+}
+
+// LoadClientCA reads the PEM certificates that sign the client certificates a listener accepts.
+func LoadClientCA(path string) (*x509.CertPool, error) {
+	pemBytes, err := os.ReadFile(path) //nolint:gosec // G304: the path is the operator's -tls-client-ca
+	if err != nil {
+		return nil, err
+	}
+	pool := x509.NewCertPool()
+	if !pool.AppendCertsFromPEM(pemBytes) {
+		return nil, errors.New("no PEM certificate in " + path)
+	}
+	return pool, nil
+}

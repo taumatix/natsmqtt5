@@ -71,7 +71,7 @@
 <h2 id="known-gaps-in-v130">Known gaps in v1.3.0</h2>
 <p>Operations:</p>
 <ul>
-<li>No authentication or authorization (<a href="/security/">Security</a>).</li>
+<li>Authentication is off unless you set it, and there is no per-topic authorization (<a href="/security/">Security</a>).</li>
 <li>v1.3.0 stops reconnecting to NATS after a long outage, and puts JetStream assets back to one replica at every restart. Both are fixed on the main branch and not yet released (<a href="/operate/#nats-outages">NATS outages</a>, <a href="/operate/#jetstream-storage">JetStream storage</a>).</li>
 <li>No metrics or health endpoint.</li>
 <li>No certificate reload and no WebSocket origin setting.</li>

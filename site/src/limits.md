@@ -14,7 +14,7 @@ QoS 2 is granted on shared subscriptions; `-shared-qos2=false` grants QoS 1.
 
 Operations:
 
-- No authentication or authorization ([Security](/security/)).
+- Authentication is off unless you set it, and there is no per-topic authorization ([Security](/security/)).
 - v1.3.0 stops reconnecting to NATS after a long outage, and puts JetStream assets back to one replica at every restart. Both are fixed on the main branch and not yet released ([NATS outages](/operate/#nats-outages), [JetStream storage](/operate/#jetstream-storage)).
 - No metrics or health endpoint.
 - No certificate reload and no WebSocket origin setting.

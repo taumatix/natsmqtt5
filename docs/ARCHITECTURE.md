@@ -3,7 +3,7 @@
 natsmqtt5 is one program. Clients speak MQTT 5 to it, and it is a client of a NATS server.
 
 ```
-cmd/natsmqtt5            flags, environment, TLS files, signals
+cmd/natsmqtt5            flags, environment, TLS files, signals; the passwords and client certificates (auth/credentials)
   └─ broker              the protocol engine: connections, sessions, delivery
        ├─ queue          offline queue stream, shared-subscription consumers and members
        ├─ sessionstore   session records, compare-and-swap claims, dead-broker sessions
@@ -12,7 +12,7 @@ cmd/natsmqtt5            flags, environment, TLS files, signals
        ├─ natsmsg        MQTT message ⇄ NATS message, message expiry
        ├─ cluster        broker liveness subjects, Client Identifier keys
        ├─ jsassets       the replica count a JetStream asset is declared with
-       ├─ auth           authentication and authorization interfaces (auth/scram implements one)
+       ├─ auth           authentication and authorization interfaces (auth/scram and auth/credentials implement one each)
        ├─ topic          topic rules and the topic ⇄ subject mapping
        └─ packet         the MQTT 5 wire codec
 ```
@@ -41,13 +41,13 @@ An arrow points from a package to one it uses. Nothing points back up.
 
 | Package | May import (of this module) |
 |---|---|
-| `cmd/natsmqtt5` | `broker` |
-| `broker` | all of the below except `auth/scram` |
+| `cmd/natsmqtt5` | `broker`, `auth/credentials` |
+| `broker` | all of the below except `auth/scram` and `auth/credentials` |
 | `queue` | `jsassets`, `natsmsg`, `topic` |
 | `retained` | `jsassets`, `natsmsg`, `packet`, `topic` |
 | `sessionstore`, `willstore` | `cluster`, `jsassets`, `packet` |
 | `natsmsg`, `auth` | `packet` |
-| `auth/scram` | `auth`, `packet` |
+| `auth/scram`, `auth/credentials` | `auth`, `packet` |
 | `packet`, `topic`, `cluster`, `jsassets` | none |
 
 `internal/repocheck/imports_test.go` fails the build on any other import, on a package missing from

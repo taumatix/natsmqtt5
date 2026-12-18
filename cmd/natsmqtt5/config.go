@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nats.go/jetstream"
+	"github.com/taumatix/natsmqtt5/internal/domains/auth/credentials"
 	"github.com/taumatix/natsmqtt5/internal/domains/broker"
 	"io"
 	"log/slog"
@@ -87,6 +88,9 @@ func parseConfig(args []string, getenv func(string) string, stderr io.Writer) (*
 		healthListen    = fs.String("health-listen", "", "address to serve /healthz on (for example :8084): 200 while connected to NATS, 503 while not; empty serves none")
 		tlsCert         = fs.String("tls-cert", "", "path to a PEM certificate chain; with -tls-key, the MQTT listener and the -ws-listen one serve TLS (mqtts:// and wss://)")
 		tlsKey          = fs.String("tls-key", "", "path to the PEM private key for -tls-cert")
+		tlsClientCA     = fs.String("tls-client-ca", "", "path to PEM CA certificates; with -tls-cert, a client may present a certificate signed by one of them, and its Common Name is its identity. A client without a certificate still connects, so it can use -auth-password-file; with neither a certificate nor a password it is refused")
+		authPasswords   = fs.String("auth-password-file", "", "path to a file of user:bcrypt-hash lines (as htpasswd -nB writes); a client that sends a User Name must send the matching Password")
+		authAnyClientID = fs.Bool("auth-any-client-id", false, "let an authenticated client use any Client Identifier; by default it must be the client's identity or start with the identity and a '-', since a session belongs to its identifier and another client that takes it over gets its subscriptions and queued messages")
 		logLevel        = fs.String("log-level", "info", "debug, info, warn or error")
 		showVersion     = fs.Bool("version", false, "print the version and exit")
 	)
@@ -166,6 +170,30 @@ func parseConfig(args []string, getenv func(string) string, stderr io.Writer) (*
 		}
 		tlsConfig = &tls.Config{Certificates: []tls.Certificate{pair}, MinVersion: tls.VersionTLS12}
 	}
+	if *tlsClientCA != "" {
+		if tlsConfig == nil {
+			return nil, errors.New("-tls-client-ca needs -tls-cert and -tls-key")
+		}
+		pool, err := credentials.LoadClientCA(*tlsClientCA)
+		if err != nil {
+			return nil, fmt.Errorf("-tls-client-ca: %w", err)
+		}
+		// Verified when offered, not required, so a client with a password can use the same port.
+		tlsConfig.ClientCAs = pool
+		tlsConfig.ClientAuth = tls.VerifyClientCertIfGiven
+	}
+	var authenticator *credentials.Authenticator
+	if *tlsClientCA != "" || *authPasswords != "" {
+		a := &credentials.Authenticator{Certificates: *tlsClientCA != "", AnyClientID: *authAnyClientID}
+		if *authPasswords != "" {
+			users, err := credentials.LoadUsers(*authPasswords)
+			if err != nil {
+				return nil, fmt.Errorf("-auth-password-file: %w", err)
+			}
+			a.Users = users
+		}
+		authenticator = a
+	}
 
 	var natsOpts []nats.Option
 	if *creds != "" {
@@ -186,7 +214,7 @@ func parseConfig(args []string, getenv func(string) string, stderr io.Writer) (*
 		return &v
 	}
 
-	return &config{
+	cfg := &config{
 		broker: broker.Options{
 			NATSURL:                   *natsURL,
 			NATSOptions:               natsOpts,
@@ -241,7 +269,13 @@ func parseConfig(args []string, getenv func(string) string, stderr io.Writer) (*
 		wsPath:       *wsPath,
 		healthListen: *healthListen,
 		tls:          tlsConfig,
-	}, nil
+	}
+	// Set only when there is one: a nil *Authenticator stored in the interface field is not a nil
+	// interface, and the broker would call it.
+	if authenticator != nil {
+		cfg.broker.Authenticator = authenticator
+	}
+	return cfg, nil
 }
 
 // applyEnv seeds each flag from its environment twin before parsing, which
