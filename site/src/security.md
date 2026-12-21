@@ -1,6 +1,6 @@
 ## Authenticating clients
 
-**Without the flags below the broker accepts every client that can reach its listening ports.** This applies to `-listen` and `-ws-listen`. The flags are on the main branch and not in a release yet; v1.3.0 cannot authenticate a client.
+**Without the flags below the broker accepts every client that can reach its listening ports.** This applies to `-listen` and `-ws-listen`. The flags are new in v1.4.0; v1.3.0 and earlier cannot authenticate a client.
 
 One port can take passwords and client certificates together:
 

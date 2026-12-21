@@ -1,12 +1,12 @@
 ## The container image
 
-`ghcr.io/taumatix/natsmqtt5` is built for `linux/amd64` and `linux/arm64`. A release such as v1.3.0 is tagged `:v1.3.0`, `:1.3.0`, `:1.3` and `:latest`. The image is distroless: no shell, no package manager, and the broker runs as a non-root user.
+`ghcr.io/taumatix/natsmqtt5` is built for `linux/amd64` and `linux/arm64`. A release such as v1.4.0 is tagged `:v1.4.0`, `:1.4.0`, `:1.4` and `:latest`. The image is distroless: no shell, no package manager, and the broker runs as a non-root user.
 
 On SIGINT or SIGTERM the broker disconnects its clients with reason `0x8B` (Server shutting down) and logs `shut down cleanly`.
 
 ## NATS outages
 
-**On v1.3.0, restart the broker after a NATS outage longer than about two minutes.** The next release keeps reconnecting. v1.3.0 keeps the NATS client's default of 60 reconnection attempts per server, two seconds apart. Once they are used up it never reconnects. The process stays alive and the MQTT port still accepts connections, so a TCP health check passes, while publishes that need the queue are refused.
+**On v1.3.0 and earlier, restart the broker after a NATS outage longer than about two minutes.** v1.4.0 keeps reconnecting. Those releases keep the NATS client's default of 60 reconnection attempts per server, two seconds apart. Once they are used up it never reconnects. The process stays alive and the MQTT port still accepts connections, so a TCP health check passes, while publishes that need the queue are refused.
 
 We tested it: after NATS was down for three minutes and came back, a QoS 1 publish got reason `0x83`, "the message could not be queued", and the log said:
 
