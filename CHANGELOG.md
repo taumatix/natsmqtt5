@@ -13,6 +13,10 @@ honestly be reconstructed now.
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-21
+
+New flags and two fixes. Nothing was removed and no default changed, so there is no migration. Install: `go install github.com/taumatix/natsmqtt5/cmd/natsmqtt5@v1.4.0`, or run `ghcr.io/taumatix/natsmqtt5:v1.4.0`.
+
 ### Added
 
 - **Passwords and client certificates on one port: `-auth-password-file` and `-tls-client-ca`.** The command had no way to authenticate a client, so every client that reached the port was accepted. `-auth-password-file` takes `user:bcrypt-hash` lines (what `htpasswd -nB` prints) and checks the User Name and Password in CONNECT. `-tls-client-ca` makes the TLS listener verify a client certificate when one is offered and use its Common Name as the identity; a client without a certificate can still connect with a password. A wrong password is refused even with a valid certificate, and a CONNECT with neither gets `0x87`. The Client Identifier must be the identity or start with `identity-`, because a session belongs to its identifier; `-auth-any-client-id` turns that off. Both listeners (`-listen` and `-ws-listen`) behave the same. `NATSMQTT5_AUTH_PASSWORD_FILE`, `NATSMQTT5_TLS_CLIENT_CA` and `NATSMQTT5_AUTH_ANY_CLIENT_ID` set them from the environment. Unset, the broker accepts every client as before. Still open: per-topic authorization and reloading the files without a restart.

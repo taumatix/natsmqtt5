@@ -12,7 +12,7 @@ at the NATS cluster you already run instead of deploying a second message bus.
 
 [issue3369]: https://github.com/nats-io/nats-server/issues/3369
 
-> **Built against:** MQTT 5.0 (OASIS, 2019-03-07). The latest release, v1.3.0, is built with `nats.go`
+> **Built against:** MQTT 5.0 (OASIS, 2019-03-07). The latest release, v1.4.0, is built with `nats.go`
 > v1.56.0 and tested against `nats-server` v2.15.3; [UPSTREAM.md](UPSTREAM.md) has what `main` tracks.
 > Since v1.3.0 natsmqtt5 is only a program; code that imports its Go packages stays on v1.2.2.
 > Since v0.9.1 this
@@ -67,11 +67,11 @@ As a container, against a NATS server you already run:
 ```sh
 docker run --rm -p 1883:1883 \
   -e NATSMQTT5_NATS=nats://your-nats-server:4222 \
-  ghcr.io/taumatix/natsmqtt5:v1.3.0
+  ghcr.io/taumatix/natsmqtt5:v1.4.0
 ```
 
 Images are published for `linux/amd64` and `linux/arm64` on every release, as
-`:v1.3.0`, `:1.3.0`, `:1.3` and `:latest`. They are built from
+`:v1.4.0`, `:1.4.0`, `:1.4` and `:latest`. They are built from
 [distroless/static][distroless], so there is no shell and no package manager in
 them, and the broker runs as a non-root user.
 
@@ -79,7 +79,7 @@ If you have no NATS server yet, [compose.yaml](compose.yaml) starts one with
 JetStream enabled and the broker in front of it:
 
 ```sh
-curl -O https://raw.githubusercontent.com/taumatix/natsmqtt5/v1.3.0/compose.yaml
+curl -O https://raw.githubusercontent.com/taumatix/natsmqtt5/v1.4.0/compose.yaml
 docker compose up -d
 mosquitto_pub -V 5 -h localhost -p 1883 -t sensors/7/temp -m 21.5
 ```
@@ -87,14 +87,14 @@ mosquitto_pub -V 5 -h localhost -p 1883 -t sensors/7/temp -m 21.5
 Every flag has an environment variable twin: upper-case, `-` becomes `_`,
 behind a `NATSMQTT5_` prefix, so `-subject-prefix` is
 `NATSMQTT5_SUBJECT_PREFIX`. An explicit flag beats the environment. Run
-`docker run --rm ghcr.io/taumatix/natsmqtt5:v1.3.0 -h` for the full list.
+`docker run --rm ghcr.io/taumatix/natsmqtt5:v1.4.0 -h` for the full list.
 
 [distroless]: https://github.com/GoogleContainerTools/distroless
 
 As a binary:
 
 ```sh
-go install github.com/taumatix/natsmqtt5/cmd/natsmqtt5@v1.3.0
+go install github.com/taumatix/natsmqtt5/cmd/natsmqtt5@v1.4.0
 natsmqtt5 -nats nats://localhost:4222 -listen :1883
 ```
 
@@ -105,8 +105,8 @@ it).
 ## Authenticating clients
 
 **Without the flags below the broker accepts every client that can reach its listening port.** That
-applies to `-listen` and `-ws-listen`, and the flags are on the main branch and not yet in a release
-(v1.3.0 has no way to authenticate a client).
+applies to `-listen` and `-ws-listen`, and the flags are new in v1.4.0
+(v1.3.0 and earlier have no way to authenticate a client).
 
 `-auth-password-file` and `-tls-client-ca` can be used together, and one port then takes both kinds of
 client:
