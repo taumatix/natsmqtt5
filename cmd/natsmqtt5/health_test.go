@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/http"
 	"strconv"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -104,11 +105,14 @@ func TestTheHealthEndpointFollowsTheNATSConnection(t *testing.T) {
 	ns.WaitForShutdown()
 	require.Eventually(t, func() bool { return healthStatus(healthAddr) == http.StatusServiceUnavailable },
 		15*time.Second, 100*time.Millisecond, "unhealthy once NATS is gone")
-	assert.Contains(t, logs.String(), "NATS connection lost")
+	// The client reports itself disconnected before it calls the handler that writes the line.
+	require.Eventually(t, func() bool { return strings.Contains(logs.String(), "NATS connection lost") },
+		5*time.Second, 20*time.Millisecond, "the log says the connection was lost")
 
 	ns = startNATSAt(t, port, store)
 	t.Cleanup(func() { ns.Shutdown() })
 	require.Eventually(t, func() bool { return healthStatus(healthAddr) == http.StatusOK },
 		30*time.Second, 100*time.Millisecond, "healthy again once NATS is back")
-	assert.Contains(t, logs.String(), "NATS connection restored")
+	require.Eventually(t, func() bool { return strings.Contains(logs.String(), "NATS connection restored") },
+		5*time.Second, 20*time.Millisecond, "the log says the connection was restored")
 }
