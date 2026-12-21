@@ -60,7 +60,7 @@
     <h1>Security</h1>
     <nav class="toc" aria-label="On this page"><a href="#authenticating-clients">Authenticating clients</a><a href="#tls">TLS</a><a href="#nats-login-and-permissions">NATS login and permissions</a><a href="#who-else-can-read-and-write">Who else can read and write</a></nav>
     <h2 id="authenticating-clients">Authenticating clients</h2>
-<p><strong>Without the flags below the broker accepts every client that can reach its listening ports.</strong> This applies to <code>-listen</code> and <code>-ws-listen</code>. The flags are on the main branch and not in a release yet; v1.3.0 cannot authenticate a client.</p>
+<p><strong>Without the flags below the broker accepts every client that can reach its listening ports.</strong> This applies to <code>-listen</code> and <code>-ws-listen</code>. The flags are new in v1.4.0; v1.3.0 and earlier cannot authenticate a client.</p>
 <p>One port can take passwords and client certificates together:</p>
 <pre><code class="language-sh">natsmqtt5 -nats nats://localhost:4222 -listen :8883 -ws-listen :8084 \
   -tls-cert server.pem -tls-key server.key \

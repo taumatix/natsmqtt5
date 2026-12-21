@@ -31,9 +31,9 @@ Add `-persistent-sessions` and the client may come back to a different broker, o
 
 ## Read before you deploy
 
-- **Authentication is off unless you set it.** Without `-auth-password-file` or `-tls-client-ca` (on the main branch, not yet in a release), every client that can reach the port may publish, subscribe and take over another client's session. There is no per-topic authorization. See [Security](/security/).
+- **Authentication is off unless you set it.** Without `-auth-password-file` or `-tls-client-ca` (new in v1.4.0), every client that can reach the port may publish, subscribe and take over another client's session. There is no per-topic authorization. See [Security](/security/).
 - **MQTT 5 only.** A 3.1.1 client cannot connect.
 - **A NATS outage longer than about two minutes needs a broker restart.** See [NATS outages](/operate/#nats-outages).
 - There is no clustering protocol of its own, no bridge to other MQTT brokers, no metrics endpoint and no configuration file.
 
-The rest of the gaps are on [Limits and conformance](/limits/). These pages describe v1.3.0.
+The rest of the gaps are on [Limits and conformance](/limits/). These pages describe v1.4.0.
