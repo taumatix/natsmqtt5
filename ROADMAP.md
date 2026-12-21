@@ -637,3 +637,17 @@ The Will fence margin from #220 (`fenceAfter = 2*every + selfEvery`): the mechan
 long at eight phases: it closes the client with the old margin and not with the new). What stays unconfirmed is that a
 leader election of 7.5 to 9 s was the cause of the CI flake: `TestClusterAKilledWillBucketLeaderClosesNoClientAtTheDefaultCheckInterval`
 passes with and without the fix (the election it gets is shorter than 7.5 s), so no real-NATS test fails without it.
+
+## A claim of a session during a leader election is refused after 5 s
+
+**Blocked by:** a decision on what a client should see, and a measurement.
+
+On 2026-12-21, CI on the merge commit of the v1.4.0 release failed once in the `cluster` job:
+`TestClusterASessionReleasedFromACutOffBrokerIsDisconnectedThereAndResumedElsewhere_MQTT_4_1_0_2` got its CONNACK 5.001 s after the
+heal with reason `0x83` (implementation specific error), where it expects the session resumed (`killed_expiry_cluster_test.go:64`).
+The same job passed on the release PR's identical tree and on a re-run of the failed job, and the test's own comment says the claim
+of the session "waits for the election: seconds" after the healed server rejoins and can unseat a stream leader. A 5.001 s refusal
+points at a 5 s limit on that wait in the broker, not at the test, though I have not read the code that sets it. What is open:
+whether 5 s is the right limit while a leader election runs (the test allows the client 60 s), whether a client that meets it should
+get `0x83` or have its CONNECT held longer, and how often this happens off CI. Run the test with `-count` on a loaded machine and
+print the time the election takes before changing either side. The run that failed is `50713763767` on `61316ed`.
