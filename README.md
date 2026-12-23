@@ -132,7 +132,55 @@ natsmqtt5 -nats nats://localhost:4222 -listen :8883 -ws-listen :8084 \
   identifier is assigned `identity-<random>`. `-auth-any-client-id` lifts this.
 - Either flag alone works too. `-tls-client-ca` needs `-tls-cert`. With only `-tls-client-ca`, a
   User Name and Password in CONNECT are ignored and the certificate decides.
-- The password file and the CA are read at startup; restart to change them.
+- **Reloading.** `kill -HUP <pid>` re-reads the server certificate and key, the client CA, the CRLs and
+  the password file; see [Reloading without a restart](#reloading-without-a-restart).
+- **Revoked certificates.** `-tls-client-crl` and `-tls-client-ocsp` refuse a client certificate that
+  was revoked; see [Revoking client certificates](#revoking-client-certificates).
+
+### Reloading without a restart
+
+Send the process SIGHUP and it re-reads `-tls-cert` and `-tls-key`, `-tls-client-ca`,
+`-tls-client-crl` and `-auth-password-file`. This is a rotation, not a restart: clients that are
+connected stay connected.
+
+- New handshakes, on `-listen` and on `-ws-listen`, use the new certificate and CA from the moment the
+  reload finishes. A connection that is already open keeps the session it negotiated.
+- Everything is parsed first and installed together. If any file is missing, malformed, or a
+  certificate does not match its key, nothing changes: the log has an error line starting
+  `reload failed` that names the flag, and the broker keeps serving the old files.
+- A user removed from the password file, or a CA removed from the bundle, cannot connect again, but a
+  connection that user already has stays up until it ends. There is no flag to close it.
+- The log says `reloading` when the signal arrives and `reloaded` after each successful pass.
+- Windows has no SIGHUP, so there the files are read at start-up only.
+- Changing a flag or an environment variable still needs a restart.
+
+### Revoking client certificates
+
+Both checks run in the TLS handshake of a client that presents a certificate, on `-listen` and
+`-ws-listen`, and both need `-tls-client-ca`. A client that sends no certificate is not affected. A
+connection that is already open is not checked again, so revoking a certificate ends nothing until the
+client reconnects.
+
+- **CRL.** `-tls-client-crl crl1.pem,crl2.der` (PEM or DER, several CRLs per PEM file allowed). The
+  broker refuses a certificate whose serial number is listed (RFC 5280, section 5). Each CRL must be signed
+  by a certificate in `-tls-client-ca`, or the command will not start. Each certificate in the chain
+  below the root needs a CRL from its issuer: with a CRL configured, a missing one refuses the
+  certificate instead of letting it through. Delta CRLs and CRLs with an Issuing Distribution Point
+  are rejected at load. A CRL past its `NextUpdate` refuses the certificates it covers, which
+  `-tls-client-crl-stale allow` turns off; the broker does not fetch CRLs itself, so replace the file
+  and send SIGHUP before it expires.
+- **OCSP.** `-tls-client-ocsp` asks the responder named in the certificate's Authority Information Access
+  extension (RFC 6960), with a POST, once per handshake. Only `http` and `https` URLs are used (the first three),
+  redirects are not followed, a response may be at most 128 KiB, and a request takes at most
+  `-tls-client-ocsp-timeout` (5s). The response signature is checked against the certificate's
+  issuer. A good or revoked answer is cached until its `NextUpdate`, so a certificate revoked after a
+  good answer is accepted until that answer expires. By default a certificate is refused when no definite
+  answer comes (no responder in the certificate, responder down or slow, bad signature, status unknown).
+  `-tls-client-ocsp-soft-fail` accepts it instead; a revoked answer is refused either way. Only the
+  leaf is asked about. The broker makes this outbound request to a URL the client's certificate
+  contains, so use it only with a CA whose certificates you trust to name their own responder.
+  For a deployment that cannot reach responders, `-tls-client-crl` needs no network.
+- With both flags a certificate has to pass both.
 
 What this does not do: every authenticated client can still publish and subscribe on any topic, subject
 to the [`$`-topic restriction](#persistent-sessions); there is no per-topic authorization. A CONNECT that
@@ -146,7 +194,8 @@ Browsers and many hosted deployments can reach MQTT only through WebSocket. `-ws
 (`NATSMQTT5_WS_LISTEN`) serves it, at the path `-ws-path` (`NATSMQTT5_WS_PATH`, `/mqtt` by default).
 The connection joins the same broker, sessions and subscriptions as the TCP listener. `-tls-cert` and
 `-tls-key` (`NATSMQTT5_TLS_CERT`, `NATSMQTT5_TLS_KEY`) make both that listener (`wss://`) and
-`-listen` (`mqtts://`) serve TLS; there is no certificate reload, so restart the command to rotate.
+`-listen` (`mqtts://`) serve TLS. SIGHUP re-reads the certificate, so rotation needs no restart
+([Reloading without a restart](#reloading-without-a-restart)).
 
 The broker negotiates the `mqtt` subprotocol and closes a client that offers none, and closes one that
 sends a text frame (MQTT-5.0 section 6). A browser's `Origin` must match the request's host, or a pattern in

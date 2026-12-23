@@ -80,6 +80,9 @@ func runContext(ctx context.Context, args []string, getenv func(string) string, 
 
 	cfg.broker.Logger = slog.New(slog.NewTextHandler(stderr, &slog.HandlerOptions{Level: cfg.level}))
 
+	if cfg.live != nil {
+		cfg.live.logger = cfg.broker.Logger
+	}
 	startCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	brk, err := broker.NewWithContext(startCtx, cfg.broker)
 	cancel()
@@ -92,6 +95,7 @@ func runContext(ctx context.Context, args []string, getenv func(string) string, 
 		}
 	}()
 
+	reloadOnSignal(ctx, cfg.reloaders, cfg.broker.Logger)
 	cfg.broker.Logger.Info("starting", "version", binaryVersion(), "listen", cfg.broker.Listen, "nats", cfg.broker.NATSURL)
 	if cfg.healthListen != "" {
 		stopHealth, err := serveHealth(brk, cfg.healthListen, cfg.broker.Logger)

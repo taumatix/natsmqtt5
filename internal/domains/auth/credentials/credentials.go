@@ -19,10 +19,12 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/hex"
+	"encoding/pem"
 	"errors"
 	"fmt"
 	"os"
 	"strings"
+	"sync/atomic"
 
 	"golang.org/x/crypto/bcrypt"
 
@@ -41,6 +43,20 @@ type Authenticator struct {
 	// identity or the identity, a "-" and a suffix, because a session belongs to its Client
 	// Identifier and not to whoever connected (see [auth.Authenticator]).
 	AnyClientID bool
+
+	// reloaded holds the table a later SetUsers installed; it wins over Users.
+	reloaded atomic.Pointer[map[string][]byte]
+}
+
+// SetUsers replaces the user table, safely while Authenticate runs on other goroutines. A client
+// already connected is not asked again, so a removed user stays connected until its connection ends.
+func (a *Authenticator) SetUsers(users map[string][]byte) { a.reloaded.Store(&users) }
+
+func (a *Authenticator) users() map[string][]byte {
+	if p := a.reloaded.Load(); p != nil {
+		return *p
+	}
+	return a.Users
 }
 
 // dummyHash is compared against when the user is unknown, so a wrong user name costs as much time as
@@ -50,9 +66,10 @@ var dummyHash, _ = bcrypt.GenerateFromPassword([]byte("natsmqtt5"), bcrypt.Defau
 // Authenticate implements [auth.Authenticator].
 func (a *Authenticator) Authenticate(_ context.Context, req *auth.AuthRequest) (*auth.AuthResult, error) {
 	var identity string
+	users := a.users()
 	switch {
-	case a.Users != nil && (req.Username != "" || req.Password != nil):
-		hash, known := a.Users[req.Username]
+	case users != nil && (req.Username != "" || req.Password != nil):
+		hash, known := users[req.Username]
 		if !known {
 			hash = dummyHash
 		}
@@ -147,13 +164,37 @@ func LoadUsers(path string) (map[string][]byte, error) {
 
 // LoadClientCA reads the PEM certificates that sign the client certificates a listener accepts.
 func LoadClientCA(path string) (*x509.CertPool, error) {
+	pool, _, err := LoadClientCAs(path)
+	return pool, err
+}
+
+// LoadClientCAs is [LoadClientCA] that also returns the certificates, which a CRL is checked against.
+// A PEM block that is not a certificate, or one that does not parse, fails the load.
+func LoadClientCAs(path string) (*x509.CertPool, []*x509.Certificate, error) {
 	pemBytes, err := os.ReadFile(path) //nolint:gosec // G304: the path is the operator's -tls-client-ca
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	pool := x509.NewCertPool()
-	if !pool.AppendCertsFromPEM(pemBytes) {
-		return nil, errors.New("no PEM certificate in " + path)
+	var certs []*x509.Certificate
+	for rest := pemBytes; ; {
+		var block *pem.Block
+		block, rest = pem.Decode(rest)
+		if block == nil {
+			break
+		}
+		if block.Type != "CERTIFICATE" {
+			continue
+		}
+		cert, err := x509.ParseCertificate(block.Bytes)
+		if err != nil {
+			return nil, nil, fmt.Errorf("%s: %w", path, err)
+		}
+		pool.AddCert(cert)
+		certs = append(certs, cert)
 	}
-	return pool, nil
+	if len(certs) == 0 {
+		return nil, nil, errors.New("no PEM certificate in " + path)
+	}
+	return pool, certs, nil
 }
