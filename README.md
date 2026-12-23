@@ -140,7 +140,7 @@ natsmqtt5 -nats nats://localhost:4222 -listen :8883 -ws-listen :8084 \
 ### Reloading without a restart
 
 Send the process SIGHUP and it re-reads `-tls-cert` and `-tls-key`, `-tls-client-ca`,
-`-tls-client-crl` and `-auth-password-file`. This is a rotation, not a restart: clients that are
+`-tls-client-crl`, `-auth-password-file` and `-auth-rules-file`. This is a rotation, not a restart: clients that are
 connected stay connected.
 
 - New handshakes, on `-listen` and on `-ws-listen`, use the new certificate and CA from the moment the
@@ -151,6 +151,8 @@ connected stay connected.
 - A user removed from the password file, or a CA removed from the bundle, cannot connect again, but a
   connection that user already has stays up until it ends. There is no flag to close it.
 - The log says `reloading` when the signal arrives and `reloaded` after each successful pass.
+- The rules file is parsed like the others, and a subscription or Will the new rules no longer grant is removed from
+  connected sessions without closing the connection (the client is not told which filters it lost).
 - Windows has no SIGHUP, so there the files are read at start-up only.
 - Changing a flag or an environment variable still needs a restart.
 
@@ -182,11 +184,88 @@ client reconnects.
   For a deployment that cannot reach responders, `-tls-client-crl` needs no network.
 - With both flags a certificate has to pass both.
 
-What this does not do: every authenticated client can still publish and subscribe on any topic, subject
-to the [`$`-topic restriction](#persistent-sessions); there is no per-topic authorization. A CONNECT that
-asks for Enhanced Authentication is still refused with `0x8C Bad authentication method`. Passwords sent
-without `-tls-cert` cross the network in clear text. NATS permissions on the broker's NATS user apply to
-the broker as a whole, not to individual MQTT clients. Tracked in [ROADMAP.md](ROADMAP.md).
+What this does not do: a CONNECT that asks for Enhanced Authentication is still refused with `0x8C Bad
+authentication method`. Passwords sent without `-tls-cert` cross the network in clear text. NATS permissions
+on the broker's NATS user apply to the broker as a whole, not to individual MQTT clients. By itself this
+leaves every authenticated client free to publish and subscribe anywhere; `-auth-rules-file` below narrows
+that. Tracked in [ROADMAP.md](ROADMAP.md).
+
+### Authorizing clients
+
+`-auth-rules-file rules` says which topics each identity may publish to and subscribe to, and which Client
+Identifiers it may use. It needs `-auth-password-file` or `-tls-client-ca`, because rules belong to an
+identity. Once the flag is given **everything not granted is denied**: an identity with no block can
+connect and do nothing. There are no deny rules; grants only add up.
+
+```
+# Blank lines and lines starting with # are skipped.
+identity bridge-hq
+  publish    site/%u/#
+  subscribe  commands/%u/+  shared/#
+  clientid   bridge-hq-
+
+identity bob
+  readwrite  chat/#
+
+identity *
+  subscribe  announcements/#
+```
+
+- `identity NAME` opens a block. NAME is the user name of a password user or the Common Name (else first DNS
+  name) of a certificate, compared as a whole string: `ha-bridge-01` and `ops@example.com` are each one
+  name, and nothing splits at `@` or `.`. Quote a name with spaces (`identity "Home Assistant"`). An
+  unquoted `*` is every identity; a quoted `"*"` is a user called `*`.
+- `publish`, `subscribe` and `readwrite` (both) take one or more topic filters. `+` and `#` work as in MQTT.
+  `%u` is the identity, `%c` the Client Identifier and `%%` a `%`. If the identity or identifier holds
+  `+`, `#` or `/`, or is empty, a rule using it grants nothing, so a client cannot choose an identifier that
+  widens its own rule.
+- A publish is allowed when the Topic Name matches a granted filter. A **subscribe is allowed when a granted
+  filter covers the filter asked for**: every topic the request could match must be inside the grant.
+  `sensors/#` covers `sensors/a/+` and `sensors`; `sensors/+` does not cover `sensors/#`, and a request for
+  `#` needs a grant of `#`. For `$share/group/filter` the filter under it is checked. A Will Message is checked
+  as a publish when the client connects, and a denied one refuses the CONNECT with `0x87`.
+- A denied publish gets `0x87` in its PUBACK or PUBREC (QoS 0 is dropped), a denied filter `0x87` in the
+  SUBACK.
+- `clientid` lists prefixes and `clientid-exact` whole identifiers the identity may use; `%u` is the identity.
+  If the identity's block or the `*` block has any, they **replace** the default of "the identity or the
+  identity, `-` and a suffix"; to keep it write `clientid %u-` and `clientid-exact %u`. A client that sends an
+  empty identifier is assigned the first prefix plus a random suffix. `-auth-any-client-id` still lets every
+  authenticated client use any identifier, and then `%c` in a rule restricts nothing.
+
+**Session hijack.** A session belongs to its Client Identifier, so an identity allowed an identifier can
+resume whatever session exists under it. A prefix allows every identifier that starts with it. The
+broker therefore refuses to start, and a reload is refused, when two identities it knows (every block name
+and every password user) could use the same identifier: `clientid x-` for one identity and `clientid x-y-` for
+another, or `alice` and `alice-b` both in use, since the default hands `alice` the identifiers starting
+`alice-`. It cannot know a certificate identity that has no block. So: have the CA issue only the Common
+Names you intend, give each identity a prefix no other identity's identifiers start with, and do not issue a
+certificate whose Common Name equals a password user, since both are the same identity to the rules.
+Identifier rules are checked at CONNECT; a client already connected keeps its identifier.
+
+**A bridge.** Mosquitto's `remote_clientid` defaults to `name.hostname`, where name is the connection name
+([mosquitto.conf](https://mosquitto.org/man/mosquitto-conf-5.html)), which the default rule would refuse. With
+a certificate whose Common Name is `bridge-hq` (`bridge_certfile`, `bridge_keyfile`) and a bridge connection
+named `hq`:
+
+```
+identity bridge-hq
+  publish    site/#              # the bridge's "topic site/# out"
+  subscribe  commands/#          # and "topic commands/# in"
+  clientid   hq.                 # the default remote_clientid, name.hostname
+```
+
+**Home Assistant.** Its MQTT integration generates a client ID unless you set one under the broker's *Other
+settings* ([docs](https://www.home-assistant.io/integrations/mqtt/)), so a prefix cannot match a generated
+ID. Set the Client ID there and give the identity a rule for it. If the certificate's Common Name is
+`ha-home` and the Client ID is set to `ha-home-1`, the default already accepts it; for a name of your own:
+
+```
+identity ha-home
+  readwrite  ha/%u/#
+  clientid   homeassistant-
+```
+
+SIGHUP re-reads the rules file ([Reloading without a restart](#reloading-without-a-restart)). Identifier rules apply to the next CONNECT; a client that is connected keeps its identifier. A user added to the password file by a reload is refused any identifier another identity's rules grant, even before the rules file is re-checked.
 
 ## MQTT over WebSocket
 

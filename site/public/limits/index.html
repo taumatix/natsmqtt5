@@ -71,7 +71,7 @@
 <h2 id="known-gaps-in-v140">Known gaps in v1.4.0</h2>
 <p>Operations:</p>
 <ul>
-<li>Authentication is off unless you set it, and there is no per-topic authorization (<a href="/security/">Security</a>).</li>
+<li>Authentication is off unless you set it, and v1.4.0 has no per-topic authorization; <code>-auth-rules-file</code> is in the next release (<a href="/security/#authorizing-clients">Security</a>).</li>
 <li>v1.3.0 and earlier stop reconnecting to NATS after a long outage, and put JetStream assets back to one replica at every restart. Both are fixed in v1.4.0 (<a href="/operate/#nats-outages">NATS outages</a>, <a href="/operate/#jetstream-storage">JetStream storage</a>).</li>
 <li>No metrics endpoint. <code>-health-listen</code> serves a health check, nothing more (<a href="/operate/#health-check">Health check</a>).</li>
 <li>Certificates, CA, CRLs and the password file reload on SIGHUP after v1.4.0; v1.4.0 reads them at start-up only.</li>

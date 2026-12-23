@@ -36,7 +36,7 @@ func reloadOnSignal(ctx context.Context, reloaders []func() error, logger *slog.
 			case <-ctx.Done():
 				return
 			case <-ch:
-				logger.Info("reloading", "files", "TLS certificate, client CA, CRLs, password file")
+				logger.Info("reloading", "files", "TLS certificate, client CA, CRLs, password file, rules file")
 				runReloaders(reloaders, logger)
 			}
 		}

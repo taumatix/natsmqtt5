@@ -43,14 +43,39 @@ type Authenticator struct {
 	// identity or the identity, a "-" and a suffix, because a session belongs to its Client
 	// Identifier and not to whoever connected (see [auth.Authenticator]).
 	AnyClientID bool
+	// ClientIDs, when set, can replace that default per identity (see [ClientIDPolicy]).
+	ClientIDs ClientIDPolicy
 
 	// reloaded holds the table a later SetUsers installed; it wins over Users.
 	reloaded atomic.Pointer[map[string][]byte]
 }
 
+// ClientIDPolicy decides which Client Identifiers an identity may use, where the default of the
+// identity or the identity and a "-" does not fit (a bridge with a fixed identifier, a client that
+// picks its own prefix).
+type ClientIDPolicy interface {
+	// ClientIDAllowed reports whether identity may use clientID. applies is false when the policy
+	// has nothing to say about the identity, and the default stands.
+	ClientIDAllowed(identity, clientID string) (allowed, applies bool)
+	// AssignClientID is the prefix to add a random suffix to for a client that sent no identifier.
+	// applies is false when the policy has nothing to say about the identity; an empty prefix with
+	// applies set means the identity may only use whole identifiers, so an empty one is refused.
+	AssignClientID(identity string) (prefix string, applies bool)
+}
+
 // SetUsers replaces the user table, safely while Authenticate runs on other goroutines. A client
 // already connected is not asked again, so a removed user stays connected until its connection ends.
 func (a *Authenticator) SetUsers(users map[string][]byte) { a.reloaded.Store(&users) }
+
+// UserNames lists the users in force now, after any SetUsers.
+func (a *Authenticator) UserNames() []string {
+	users := a.users()
+	names := make([]string, 0, len(users))
+	for name := range users {
+		names = append(names, name)
+	}
+	return names
+}
 
 func (a *Authenticator) users() map[string][]byte {
 	if p := a.reloaded.Load(); p != nil {
@@ -89,6 +114,23 @@ func (a *Authenticator) Authenticate(_ context.Context, req *auth.AuthRequest) (
 
 	if a.AnyClientID {
 		return &auth.AuthResult{Identity: identity}, nil
+	}
+	if a.ClientIDs != nil {
+		if id := req.ClientID; id == "" {
+			if prefix, applies := a.ClientIDs.AssignClientID(identity); applies {
+				if prefix == "" {
+					return nil, &auth.ConnectError{Code: packet.ClientIdentifierNotValid,
+						Reason: "the rules give this identity fixed Client Identifiers; send one"}
+				}
+				return &auth.AuthResult{Identity: identity, AssignClientID: prefix + randomSuffix()}, nil
+			}
+		} else if allowed, applies := a.ClientIDs.ClientIDAllowed(identity, id); applies {
+			if allowed {
+				return &auth.AuthResult{Identity: identity}, nil
+			}
+			return nil, &auth.ConnectError{Code: packet.ClientIdentifierNotValid,
+				Reason: "the Client Identifier is not one the rules allow this identity"}
+		}
 	}
 	switch id := req.ClientID; {
 	case id == "":
