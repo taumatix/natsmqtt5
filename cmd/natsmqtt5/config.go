@@ -8,6 +8,7 @@ import (
 	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nats.go/jetstream"
 	"github.com/taumatix/natsmqtt5/internal/domains/auth/credentials"
+	"github.com/taumatix/natsmqtt5/internal/domains/auth/revocation"
 	"github.com/taumatix/natsmqtt5/internal/domains/broker"
 	"io"
 	"log/slog"
@@ -31,6 +32,11 @@ type config struct {
 	tls      *tls.Config
 	// healthListen is the address of the health endpoint, "" for none.
 	healthListen string
+	// reloaders are run, in order, on SIGHUP. Each parses what it re-reads before it swaps anything in,
+	// and returns an error to keep the old material.
+	reloaders []func() error
+	// live is the TLS and password material the first reloader re-reads; nil with neither.
+	live *liveFiles
 }
 
 // parseConfig resolves the command line against the environment. An explicit
@@ -86,14 +92,21 @@ func parseConfig(args []string, getenv func(string) string, stderr io.Writer) (*
 		wsPath          = fs.String("ws-path", "/mqtt", "URL path the WebSocket handler is mounted at")
 		wsOrigin        = fs.String("ws-origin", "", "comma-separated Origin hosts (path.Match patterns such as app.example.com or *.example.com) a browser page may connect from besides the broker's own host; a client with no Origin header is always accepted. Empty allows no other host")
 		healthListen    = fs.String("health-listen", "", "address to serve /healthz on (for example :8084): 200 while connected to NATS, 503 while not; empty serves none")
-		tlsCert         = fs.String("tls-cert", "", "path to a PEM certificate chain; with -tls-key, the MQTT listener and the -ws-listen one serve TLS (mqtts:// and wss://)")
+		tlsCert         = fs.String("tls-cert", "", "path to a PEM certificate chain; with -tls-key, the MQTT listener and the -ws-listen one serve TLS (mqtts:// and wss://); re-read on SIGHUP")
 		tlsKey          = fs.String("tls-key", "", "path to the PEM private key for -tls-cert")
-		tlsClientCA     = fs.String("tls-client-ca", "", "path to PEM CA certificates; with -tls-cert, a client may present a certificate signed by one of them, and its Common Name is its identity. A client without a certificate still connects, so it can use -auth-password-file; with neither a certificate nor a password it is refused")
-		authPasswords   = fs.String("auth-password-file", "", "path to a file of user:bcrypt-hash lines (as htpasswd -nB writes); a client that sends a User Name must send the matching Password")
+		tlsClientCA     = fs.String("tls-client-ca", "", "path to PEM CA certificates; with -tls-cert, a client may present a certificate signed by one of them, and its Common Name is its identity. A client without a certificate still connects, so it can use -auth-password-file; with neither a certificate nor a password it is refused; re-read on SIGHUP")
+		authPasswords   = fs.String("auth-password-file", "", "path to a file of user:bcrypt-hash lines (as htpasswd -nB writes); a client that sends a User Name must send the matching Password; re-read on SIGHUP")
 		authAnyClientID = fs.Bool("auth-any-client-id", false, "let an authenticated client use any Client Identifier; by default it must be the client's identity or start with the identity and a '-', since a session belongs to its identifier and another client that takes it over gets its subscriptions and queued messages")
 		logLevel        = fs.String("log-level", "info", "debug, info, warn or error")
 		showVersion     = fs.Bool("version", false, "print the version and exit")
 	)
+
+	// Revocation of client certificates.
+	tlsClientCRL := fs.String("tls-client-crl", "", "comma-separated paths of PEM or DER CRLs (needs -tls-client-ca); a client certificate listed in one is refused at the handshake, and so is one whose issuer has no CRL here. Each CRL must be signed by a CA in -tls-client-ca. Re-read on SIGHUP")
+	tlsClientCRLStale := fs.String("tls-client-crl-stale", "fail", "what a CRL past its NextUpdate means: fail refuses client certificates it covers, allow accepts them")
+	tlsClientOCSP := fs.Bool("tls-client-ocsp", false, "ask the OCSP responder named in a client certificate (http or https only) whether it is revoked, at each handshake; answers are cached until their NextUpdate (needs -tls-client-ca)")
+	tlsClientOCSPSoftFail := fs.Bool("tls-client-ocsp-soft-fail", false, "with -tls-client-ocsp, accept a certificate when no definite answer comes (no responder, unreachable, timeout, bad response); by default it is refused. A revoked answer always refuses")
+	tlsClientOCSPTimeout := fs.Duration("tls-client-ocsp-timeout", 5*time.Second, "with -tls-client-ocsp, how long one request to a responder may take")
 
 	fs.Usage = func() {
 		fmt.Fprintf(stderr, "Usage of natsmqtt5:\n")
@@ -162,39 +175,38 @@ func parseConfig(args []string, getenv func(string) string, stderr io.Writer) (*
 	if (*tlsCert == "") != (*tlsKey == "") {
 		return nil, errors.New("-tls-cert and -tls-key go together")
 	}
+	if *tlsClientCA != "" && *tlsCert == "" {
+		return nil, errors.New("-tls-client-ca needs -tls-cert and -tls-key")
+	}
+	if (len(splitList(*tlsClientCRL)) > 0 || *tlsClientOCSP) && *tlsClientCA == "" {
+		return nil, errors.New("-tls-client-crl and -tls-client-ocsp need -tls-client-ca")
+	}
+	if *tlsClientCRLStale != "fail" && *tlsClientCRLStale != "allow" {
+		return nil, fmt.Errorf("-tls-client-crl-stale must be fail or allow, got %q", *tlsClientCRLStale)
+	}
+	if *tlsClientOCSPTimeout < 0 {
+		return nil, fmt.Errorf("-tls-client-ocsp-timeout must not be negative, got %s", *tlsClientOCSPTimeout)
+	}
+	live := &liveFiles{
+		certPath: *tlsCert, keyPath: *tlsKey, clientCAPath: *tlsClientCA,
+		crlPaths: splitList(*tlsClientCRL), passwordPath: *authPasswords,
+		allowStaleCRL: *tlsClientCRLStale == "allow",
+	}
+	if *tlsClientOCSP {
+		live.ocsp = &revocation.OCSP{SoftFail: *tlsClientOCSPSoftFail, Timeout: *tlsClientOCSPTimeout}
+	}
 	var tlsConfig *tls.Config
 	if *tlsCert != "" {
-		pair, err := tls.LoadX509KeyPair(*tlsCert, *tlsKey)
-		if err != nil {
-			return nil, fmt.Errorf("-tls-cert/-tls-key: %w", err)
-		}
-		tlsConfig = &tls.Config{Certificates: []tls.Certificate{pair}, MinVersion: tls.VersionTLS12}
+		tlsConfig = live.listenerConfig()
 	}
-	if *tlsClientCA != "" {
-		if tlsConfig == nil {
-			return nil, errors.New("-tls-client-ca needs -tls-cert and -tls-key")
-		}
-		pool, err := credentials.LoadClientCA(*tlsClientCA)
-		if err != nil {
-			return nil, fmt.Errorf("-tls-client-ca: %w", err)
-		}
-		// Verified when offered, not required, so a client with a password can use the same port.
-		tlsConfig.ClientCAs = pool
-		tlsConfig.ClientAuth = tls.VerifyClientCertIfGiven
-	}
-	var authenticator *credentials.Authenticator
 	if *tlsClientCA != "" || *authPasswords != "" {
-		a := &credentials.Authenticator{Certificates: *tlsClientCA != "", AnyClientID: *authAnyClientID}
-		if *authPasswords != "" {
-			users, err := credentials.LoadUsers(*authPasswords)
-			if err != nil {
-				return nil, fmt.Errorf("-auth-password-file: %w", err)
-			}
-			a.Users = users
-		}
-		authenticator = a
+		live.authn = &credentials.Authenticator{Certificates: *tlsClientCA != "", AnyClientID: *authAnyClientID}
 	}
-
+	if err := live.load(); err != nil {
+		return nil, err
+	}
+	// Set only when there is one: a nil *Authenticator stored in the interface field is not a nil
+	// interface, and the broker would call it.
 	var natsOpts []nats.Option
 	if *creds != "" {
 		natsOpts = append(natsOpts, nats.UserCredentials(*creds))
@@ -270,10 +282,13 @@ func parseConfig(args []string, getenv func(string) string, stderr io.Writer) (*
 		healthListen: *healthListen,
 		tls:          tlsConfig,
 	}
-	// Set only when there is one: a nil *Authenticator stored in the interface field is not a nil
-	// interface, and the broker would call it.
-	if authenticator != nil {
-		cfg.broker.Authenticator = authenticator
+	if live.authn != nil {
+		cfg.broker.Authenticator = live.authn
+	}
+	// SIGHUP runs these. Anything else with files to re-read appends its own function here.
+	if *tlsCert != "" || *authPasswords != "" {
+		cfg.live = live
+		cfg.reloaders = append(cfg.reloaders, live.load)
 	}
 	return cfg, nil
 }

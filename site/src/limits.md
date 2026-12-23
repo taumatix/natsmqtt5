@@ -17,7 +17,7 @@ Operations:
 - Authentication is off unless you set it, and there is no per-topic authorization ([Security](/security/)).
 - v1.3.0 and earlier stop reconnecting to NATS after a long outage, and put JetStream assets back to one replica at every restart. Both are fixed in v1.4.0 ([NATS outages](/operate/#nats-outages), [JetStream storage](/operate/#jetstream-storage)).
 - No metrics endpoint. `-health-listen` serves a health check, nothing more ([Health check](/operate/#health-check)).
-- No certificate reload.
+- Certificates, CA, CRLs and the password file reload on SIGHUP after v1.4.0; v1.4.0 reads them at start-up only.
 - The [fixed limits](/configuration/#fixed-limits). The one-hour cap on session expiry is a flag after v1.3.0.
 
 Delivery:

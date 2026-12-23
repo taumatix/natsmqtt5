@@ -16,7 +16,7 @@ natsmqtt5 -nats nats://localhost:4222 -listen :8883 -ws-listen :8084 \
 - **Neither** gets `0x87`.
 - **Client Identifier.** A session belongs to its Client Identifier, so a client that could choose any identifier could take over another client's subscriptions and queued messages. The identifier must be the client's identity or start with the identity and a `-` (`alice`, `alice-phone`). An empty identifier is assigned `identity-<random>`. `-auth-any-client-id` lifts the rule.
 - Either flag works alone. `-tls-client-ca` needs `-tls-cert`. With only `-tls-client-ca`, the User Name and Password are ignored and the certificate decides.
-- The password file and the CA are read at startup. Restart the broker to change them.
+- SIGHUP re-reads the password file and the CA without dropping clients ([Reloading](#reloading-the-files)), and `-tls-client-crl` and `-tls-client-ocsp` refuse revoked certificates ([Revoked certificates](#revoked-client-certificates)). Both need the next release.
 
 Limits:
 
@@ -35,7 +35,18 @@ natsmqtt5 -nats nats://localhost:4222 \
   -tls-cert server.pem -tls-key server.key
 ```
 
-Clients then connect with `mqtts://` on 8883 and `wss://` on 8084. TLS 1.2 is the minimum. One certificate serves both listeners, and a listener cannot be left in plain text while the other uses TLS. The certificate is read at startup: restart the broker to rotate it.
+Clients then connect with `mqtts://` on 8883 and `wss://` on 8084. TLS 1.2 is the minimum. One certificate serves both listeners, and a listener cannot be left in plain text while the other uses TLS. Send the process SIGHUP to rotate the certificate without a restart ([Reloading](#reloading-the-files); needs the next release).
+
+## Reloading the files
+
+Needs the next release. `kill -HUP <pid>` re-reads the server certificate and key, the client CA, the CRLs and the password file. New handshakes on both listeners use the new files, and connected clients stay connected. All files are parsed before any is installed: if one fails, the log has an error line starting `reload failed` and the broker keeps the old files. A user or CA that you remove cannot connect again, but a connection it already has stays up until it ends. Windows has no SIGHUP.
+
+## Revoked client certificates
+
+Needs the next release. Both checks run in the handshake of a client that presents a certificate and need `-tls-client-ca`. A connection that is already open is not checked again.
+
+- `-tls-client-crl` takes PEM or DER CRLs. Each must be signed by a CA in `-tls-client-ca`. Every certificate below the root needs a CRL from its issuer, or it is refused. A CRL past its `NextUpdate` refuses the certificates it covers, unless `-tls-client-crl-stale allow`. The broker never downloads a CRL: replace the file and send SIGHUP. Delta CRLs and CRLs with an Issuing Distribution Point are not supported.
+- `-tls-client-ocsp` asks the responder in the certificate's Authority Information Access extension, over `http` or `https`, without following redirects, reading at most 128 KiB, in at most `-tls-client-ocsp-timeout` (5s). Answers are cached until their `NextUpdate`. With no definite answer the certificate is refused, or accepted with `-tls-client-ocsp-soft-fail`; a revoked answer always refuses. This is an outbound request to a URL the certificate names, so use it only with a CA you trust.
 
 ## NATS login and permissions
 

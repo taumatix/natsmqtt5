@@ -13,6 +13,12 @@ honestly be reconstructed now.
 
 ## [Unreleased]
 
+### Added
+
+- **SIGHUP reloads the TLS certificate and key, the client CA, and the password file.** Until now rotating any of them meant a restart, which dropped every client. After `kill -HUP`, new handshakes on `-listen` and `-ws-listen` use the new files and connected clients stay connected. Every file is parsed before any is installed; if one fails (missing file, bad PEM, a certificate that does not match its key) the log gets an error line starting `reload failed`, and the old files stay in use. A user or CA you remove cannot connect again, but a connection that user already has stays up until it ends. Windows has no SIGHUP and reads the files at start-up only.
+- **`-tls-client-crl` refuses revoked client certificates.** It takes PEM or DER CRLs, each signed by a CA in `-tls-client-ca`, and is re-read on SIGHUP. A listed certificate fails the handshake. With a CRL configured, a certificate whose issuer has no CRL is refused, and so is one covered by a CRL past its `NextUpdate`; `-tls-client-crl-stale allow` accepts those. Delta CRLs and CRLs with an Issuing Distribution Point are refused at load. `NATSMQTT5_TLS_CLIENT_CRL` and `NATSMQTT5_TLS_CLIENT_CRL_STALE` set them from the environment.
+- **`-tls-client-ocsp` asks the certificate's OCSP responder.** At each handshake the broker POSTs to the `http` or `https` responder URL in the client certificate's Authority Information Access extension, with `-tls-client-ocsp-timeout` (5s), no redirects and a 128 KiB cap on the answer, checks the answer's signature against the issuer, and caches it until its `NextUpdate`. With no definite answer the certificate is refused; `-tls-client-ocsp-soft-fail` accepts it instead, and a revoked answer refuses either way. Open connections are not re-checked for either kind of revocation. Unset, nothing changes.
+
 ## [1.4.0] - 2026-12-21
 
 New flags and two fixes. Nothing was removed and no default changed, so there is no migration. Install: `go install github.com/taumatix/natsmqtt5/cmd/natsmqtt5@v1.4.0`, or run `ghcr.io/taumatix/natsmqtt5:v1.4.0`.

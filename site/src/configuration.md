@@ -19,6 +19,11 @@ In the container image, pass flags after the image name or set variables with `-
 | `-health-listen` | | Address for `GET /healthz`, for example `:8084`: 200 while connected to NATS, 503 while not. Empty serves none. |
 | `-tls-cert` | | PEM certificate chain. Both listeners then serve TLS only. |
 | `-tls-key` | | PEM key for `-tls-cert` |
+| `-tls-client-crl` | | Comma-separated PEM or DER CRLs; a listed client certificate is refused. Needs `-tls-client-ca`. Needs the next release. |
+| `-tls-client-crl-stale` | `fail` | `fail` refuses certificates a CRL past its NextUpdate covers; `allow` accepts them. Needs the next release. |
+| `-tls-client-ocsp` | `false` | Ask the OCSP responder in the client certificate. Needs the next release. |
+| `-tls-client-ocsp-soft-fail` | `false` | Accept a certificate when no definite OCSP answer comes. Needs the next release. |
+| `-tls-client-ocsp-timeout` | `5s` | Time allowed for one OCSP request. Needs the next release. |
 | `-log-level` | `info` | `debug`, `info`, `warn` or `error`. Logs go to standard error. |
 
 ## Protocol behaviour

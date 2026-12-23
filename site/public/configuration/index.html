@@ -128,6 +128,31 @@
 <td>PEM key for <code>-tls-cert</code></td>
 </tr>
 <tr>
+<td><code>-tls-client-crl</code></td>
+<td></td>
+<td>Comma-separated PEM or DER CRLs; a listed client certificate is refused. Needs <code>-tls-client-ca</code>. Needs the next release.</td>
+</tr>
+<tr>
+<td><code>-tls-client-crl-stale</code></td>
+<td><code>fail</code></td>
+<td><code>fail</code> refuses certificates a CRL past its NextUpdate covers; <code>allow</code> accepts them. Needs the next release.</td>
+</tr>
+<tr>
+<td><code>-tls-client-ocsp</code></td>
+<td><code>false</code></td>
+<td>Ask the OCSP responder in the client certificate. Needs the next release.</td>
+</tr>
+<tr>
+<td><code>-tls-client-ocsp-soft-fail</code></td>
+<td><code>false</code></td>
+<td>Accept a certificate when no definite OCSP answer comes. Needs the next release.</td>
+</tr>
+<tr>
+<td><code>-tls-client-ocsp-timeout</code></td>
+<td><code>5s</code></td>
+<td>Time allowed for one OCSP request. Needs the next release.</td>
+</tr>
+<tr>
 <td><code>-log-level</code></td>
 <td><code>info</code></td>
 <td><code>debug</code>, <code>info</code>, <code>warn</code> or <code>error</code>. Logs go to standard error.</td>

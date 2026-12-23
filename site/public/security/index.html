@@ -58,7 +58,7 @@
   </aside>
   <article class="content">
     <h1>Security</h1>
-    <nav class="toc" aria-label="On this page"><a href="#authenticating-clients">Authenticating clients</a><a href="#tls">TLS</a><a href="#nats-login-and-permissions">NATS login and permissions</a><a href="#who-else-can-read-and-write">Who else can read and write</a></nav>
+    <nav class="toc" aria-label="On this page"><a href="#authenticating-clients">Authenticating clients</a><a href="#tls">TLS</a><a href="#reloading-the-files">Reloading the files</a><a href="#revoked-client-certificates">Revoked client certificates</a><a href="#nats-login-and-permissions">NATS login and permissions</a><a href="#who-else-can-read-and-write">Who else can read and write</a></nav>
     <h2 id="authenticating-clients">Authenticating clients</h2>
 <p><strong>Without the flags below the broker accepts every client that can reach its listening ports.</strong> This applies to <code>-listen</code> and <code>-ws-listen</code>. The flags are new in v1.4.0; v1.3.0 and earlier cannot authenticate a client.</p>
 <p>One port can take passwords and client certificates together:</p>
@@ -73,7 +73,7 @@
 <li><strong>Neither</strong> gets <code>0x87</code>.</li>
 <li><strong>Client Identifier.</strong> A session belongs to its Client Identifier, so a client that could choose any identifier could take over another client's subscriptions and queued messages. The identifier must be the client's identity or start with the identity and a <code>-</code> (<code>alice</code>, <code>alice-phone</code>). An empty identifier is assigned <code>identity-&lt;random&gt;</code>. <code>-auth-any-client-id</code> lifts the rule.</li>
 <li>Either flag works alone. <code>-tls-client-ca</code> needs <code>-tls-cert</code>. With only <code>-tls-client-ca</code>, the User Name and Password are ignored and the certificate decides.</li>
-<li>The password file and the CA are read at startup. Restart the broker to change them.</li>
+<li>SIGHUP re-reads the password file and the CA without dropping clients (<a href="#reloading-the-files">Reloading</a>), and <code>-tls-client-crl</code> and <code>-tls-client-ocsp</code> refuse revoked certificates (<a href="#revoked-client-certificates">Revoked certificates</a>). Both need the next release.</li>
 </ul>
 <p>Limits:</p>
 <ul>
@@ -88,7 +88,15 @@
   -listen :8883 -ws-listen :8084 \
   -tls-cert server.pem -tls-key server.key
 </code></pre>
-<p>Clients then connect with <code>mqtts://</code> on 8883 and <code>wss://</code> on 8084. TLS 1.2 is the minimum. One certificate serves both listeners, and a listener cannot be left in plain text while the other uses TLS. The certificate is read at startup: restart the broker to rotate it.</p>
+<p>Clients then connect with <code>mqtts://</code> on 8883 and <code>wss://</code> on 8084. TLS 1.2 is the minimum. One certificate serves both listeners, and a listener cannot be left in plain text while the other uses TLS. Send the process SIGHUP to rotate the certificate without a restart (<a href="#reloading-the-files">Reloading</a>; needs the next release).</p>
+<h2 id="reloading-the-files">Reloading the files</h2>
+<p>Needs the next release. <code>kill -HUP &lt;pid&gt;</code> re-reads the server certificate and key, the client CA, the CRLs and the password file. New handshakes on both listeners use the new files, and connected clients stay connected. All files are parsed before any is installed: if one fails, the log has an error line starting <code>reload failed</code> and the broker keeps the old files. A user or CA that you remove cannot connect again, but a connection it already has stays up until it ends. Windows has no SIGHUP.</p>
+<h2 id="revoked-client-certificates">Revoked client certificates</h2>
+<p>Needs the next release. Both checks run in the handshake of a client that presents a certificate and need <code>-tls-client-ca</code>. A connection that is already open is not checked again.</p>
+<ul>
+<li><code>-tls-client-crl</code> takes PEM or DER CRLs. Each must be signed by a CA in <code>-tls-client-ca</code>. Every certificate below the root needs a CRL from its issuer, or it is refused. A CRL past its <code>NextUpdate</code> refuses the certificates it covers, unless <code>-tls-client-crl-stale allow</code>. The broker never downloads a CRL: replace the file and send SIGHUP. Delta CRLs and CRLs with an Issuing Distribution Point are not supported.</li>
+<li><code>-tls-client-ocsp</code> asks the responder in the certificate's Authority Information Access extension, over <code>http</code> or <code>https</code>, without following redirects, reading at most 128 KiB, in at most <code>-tls-client-ocsp-timeout</code> (5s). Answers are cached until their <code>NextUpdate</code>. With no definite answer the certificate is refused, or accepted with <code>-tls-client-ocsp-soft-fail</code>; a revoked answer always refuses. This is an outbound request to a URL the certificate names, so use it only with a CA you trust.</li>
+</ul>
 <h2 id="nats-login-and-permissions">NATS login and permissions</h2>
 <p>Use <code>-creds</code> for a credentials file, or <code>-nats-user</code> and <code>-nats-password</code>.</p>
 <p>This user definition for <code>nats-server</code> was tested with v1.3.0, with the default prefixes, persistent sessions, retained messages, a shared subscription and a Will, and caused no permission violation:</p>
