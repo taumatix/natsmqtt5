@@ -1,6 +1,7 @@
 # natsmqtt5
 
-An MQTT v5.0 broker that uses an existing NATS server as its messaging core.
+An MQTT v5.0 broker that uses an existing NATS server as its messaging core. MQTT 3.1.1 and 3.1
+clients connect to the same ports.
 
 Documentation: https://natsmqtt5.taumatix.dev
 
@@ -29,15 +30,19 @@ at the NATS cluster you already run instead of deploying a second message bus.
 [g55]: https://pkg.go.dev/vuln/GO-2026-6355
 
 ```
-MQTT v5 clients ──TCP/TLS──▶ natsmqtt5 ──▶ your existing NATS server
+MQTT 5, 3.1.1, 3.1 ──TCP/TLS/WS──▶ natsmqtt5 ──▶ your existing NATS server
                              (a NATS client, not a fork)
 ```
 
 ## What it does
 
-- **Speaks MQTT v5 to clients.** All fifteen control packets, all 27 properties.
+- **Speaks MQTT v5 to clients** (and 3.1.1 and 3.1, below). All fifteen control packets, all 27 properties.
   Tested with the [Eclipse Paho v5][paho] client over a real socket, and with the Eclipse Paho
   interoperability suite, which runs on every pull request ([conformance/PAHO.md](conformance/PAHO.md)).
+- **Accepts MQTT 3.1.1 and 3.1 clients on the same listeners.** The CONNECT names the version
+  and the connection keeps it, so Home Assistant, mosquitto bridges and embedded devices can share
+  a broker with MQTT 5 clients, and each sees the other's messages and retained messages. See
+  [MQTT 3.1 and 3.1.1 clients](#mqtt-31-and-311-clients).
 - **Uses NATS for everything underneath.** Topics become NATS subjects,
   subscriptions become NATS subscriptions, shared subscriptions become NATS
   queue groups, retained messages live in a JetStream stream.
@@ -282,6 +287,51 @@ sends a text frame (MQTT-5.0 section 6). A browser's `Origin` must match the req
 client) is accepted. On shutdown, WebSocket clients are disconnected with 0x8B like any other. A
 message is read up to the maximum packet size (fixed at 64 MiB) plus 64 KiB (for packets pipelined
 behind it); a larger one is refused with close status 1009 before it is buffered.
+
+## MQTT 3.1 and 3.1.1 clients
+
+A CONNECT with protocol name `MQTT` and level 4 (3.1.1), or `MQIsdp` and level 3 (3.1), is accepted on
+`-listen`, `-ws-listen` and over TLS, alongside MQTT 5. Level 5 is MQTT 5; any other pairing of name and
+level is refused with return code 1. Before v1.5.0 every such CONNECT was answered with CONNACK `0x84`;
+`-mqtt3=false` brings that back ([MIGRATION.md](MIGRATION.md)). A WebSocket client may offer the
+subprotocol `mqtt` or, for 3.1, `mqttv3.1`.
+
+What a v3 connection gets, because the protocol has no field for the rest:
+
+- **Messages cross versions.** A v5 publisher's User Properties, Content Type, Response Topic,
+  Correlation Data, Message Expiry and Payload Format are not sent to a v3 subscriber (the broker still
+  drops a message whose expiry has passed). A v3 publisher's message reaches a v5 subscriber as a message
+  with no properties. Retained messages and Will Messages are shared by all versions.
+- **Subscriptions.** The options are No Local off, Retain As Published off and Retain Handling 0, which is
+  what v3 defines. A `$share/group/filter` subscription is a shared subscription for a v3 client too, as
+  in other brokers that offer it; it is not part of the v3 specifications.
+- **Sessions.** Clean Session 1 is a session that ends with the connection. Clean Session 0 keeps it for
+  `-max-session-expiry` (an hour unless set) after the connection ends, since v3 has no expiry interval to
+  ask for. A session belongs to the Client Identifier and not to the version: a v3 client with Clean Session 0
+  resumes a session a v5 client left, with its messages, and the reverse. Subscription options a v5 client
+  set (No Local, Retain As Published, Retain Handling, a Subscription Identifier) stay with the session
+  and apply to the v3 client that resumes it. 3.1 has no Session Present flag, so its CONNACK never sets it.
+- **Client Identifier.** An empty identifier needs Clean Session 1 in 3.1.1 and is refused otherwise, with return
+  code 2; 3.1 refuses it always. Identifiers longer than the 23 characters 3.1 allows are accepted.
+- **Refusals.** The reason codes the broker produces become the six return codes of the v3 CONNACK: `0x84`
+  is 1, `0x85` is 2, `0x86` is 4, `0x87`, `0x8A` and `0x8C` are 5, and every other refusal is 3 (server
+  unavailable). A CONNECT that is malformed is closed without a CONNACK, as 3.1.1 asks.
+- **No server DISCONNECT.** v3 has none, so every case where an MQTT 5 client is sent a DISCONNECT (a
+  packet over the maximum size, QoS above `-max-qos`, a keep-alive timeout, a takeover, shutdown) closes the
+  connection with nothing sent first. A PUBLISH the Authorizer refuses is acknowledged normally and
+  dropped, which 3.1.1 allows ([MQTT 3.1.1] section 3.3.5); a refused SUBSCRIBE is the SUBACK code `0x80`.
+- **Keep alive.** The client's interval, closed after one and a half of it. `-server-keep-alive` does not
+  apply, since a v3 client cannot be told.
+- **Limits.** A v3 client is not told the Receive Maximum or Maximum Packet Size. Outbound QoS 1 and 2 is
+  held to `-receive-maximum` messages in flight, and a packet over `-maximum-packet-size` closes the
+  connection. There are no topic aliases and no AUTH packet.
+
+Checked against the specifications' own bytes and a client this project did not write (Eclipse Paho for
+Go), on TCP, TLS, WebSocket and WebSocket over TLS; the fuzz target `FuzzReadLegacy` covers the decoder.
+[UPSTREAM.md](UPSTREAM.md) has the versions and dates. The statement-by-statement review in
+[CONFORMANCE.md](CONFORMANCE.md) is for MQTT 5; it says how the 3.1.1 statements are cited.
+
+[MQTT 3.1.1]: https://docs.oasis-open.org/mqtt/mqtt/v3.1.1/os/mqtt-v3.1.1-os.html
 
 ## Health check
 

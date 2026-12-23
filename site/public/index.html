@@ -46,7 +46,7 @@
     <div class="hero-copy">
       <span class="eyebrow" data-repo="natsmqtt5"><span class="dot"></span> Stable &middot; <span data-version>latest release</span></span>
       <h1>MQTT 5 on the NATS you <span class="grad">already run</span></h1>
-      <p class="lede">natsmqtt5 is a broker you run next to NATS. MQTT 5 clients connect to it; topics become NATS subjects, and JetStream holds retained messages, offline queues and sessions.</p>
+      <p class="lede">natsmqtt5 is a broker you run next to NATS. MQTT 5 clients connect to it, and 3.1.1 and 3.1 clients too; topics become NATS subjects, and JetStream holds retained messages, offline queues and sessions.</p>
       <div class="hero-actions">
         <a class="btn primary" href="/get-started/">Get started</a>
         <a class="btn" href="https://github.com/taumatix/natsmqtt5">Source on GitHub</a>
@@ -60,7 +60,7 @@
   <div class="wrap content">
 <h2 id="what-it-is-for">What it is for</h2>
 <p><code>nats-server</code> speaks MQTT 3.1.1, and its maintainers have <a href="https://github.com/nats-io/nats-server/issues/3369">said they will not add MQTT 5</a>. If your devices need MQTT 5 and your backend already runs on NATS, natsmqtt5 sits between them as a NATS client.</p>
-<pre><code>MQTT 5 clients ──TCP, TLS or WebSocket──▶ natsmqtt5 ──▶ your NATS server
+<pre><code>MQTT 5, 3.1.1 and 3.1 clients ──TCP, TLS or WebSocket──▶ natsmqtt5 ──▶ your NATS server
 </code></pre>
 <p>A message an MQTT client publishes on <code>sensors/7/temp</code> arrives on the NATS subject <code>mqtt.sensors.7.temp</code>. A NATS client that publishes on that subject reaches the MQTT subscribers of <code>sensors/7/temp</code>. The mapping is the one <code>nats-server</code> uses for its own MQTT support.</p>
 <h2 id="one-example">One example</h2>
@@ -80,7 +80,7 @@ mosquitto_sub -V 5 -h localhost -i meter-1 -c -x 600 -q 1 -t 'alerts/#' -v -C 1
 <h2 id="read-before-you-deploy">Read before you deploy</h2>
 <ul>
 <li><strong>Authentication is off unless you set it.</strong> Without <code>-auth-password-file</code> or <code>-tls-client-ca</code> (new in v1.4.0), every client that can reach the port may publish, subscribe and take over another client's session. v1.4.0 has no per-topic authorization; the next release adds <code>-auth-rules-file</code>. See <a href="/security/">Security</a>.</li>
-<li><strong>MQTT 5 only.</strong> A 3.1.1 client cannot connect.</li>
+<li><strong>MQTT 3.1.1 and 3.1 clients connect to the same ports, with fewer features.</strong> They get no properties, no reason codes and no server DISCONNECT; see <a href="/limits/#mqtt-31-and-311-clients">MQTT 3.1 and 3.1.1 clients</a>.</li>
 <li><strong>A NATS outage longer than about two minutes needs a broker restart.</strong> See <a href="/operate/#nats-outages">NATS outages</a>.</li>
 <li>There is no clustering protocol of its own, no bridge to other MQTT brokers, no metrics endpoint and no configuration file.</li>
 </ul>

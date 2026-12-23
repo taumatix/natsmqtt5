@@ -195,6 +195,11 @@
 <td>Send Topic Aliases to clients that offer a Topic Alias Maximum</td>
 </tr>
 <tr>
+<td><code>-mqtt3</code></td>
+<td><code>true</code></td>
+<td>Accept MQTT 3.1 and 3.1.1 clients on the same listeners. With <code>false</code>, they get CONNACK <code>0x84</code>.</td>
+</tr>
+<tr>
 <td><code>-shared-qos2</code></td>
 <td><code>true</code></td>
 <td>Grant QoS 2 on shared subscriptions. With <code>false</code>, QoS 1 is granted.</td>

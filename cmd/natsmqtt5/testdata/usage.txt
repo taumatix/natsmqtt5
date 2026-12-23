@@ -35,6 +35,8 @@ Usage of natsmqtt5:
     	the longest Session Expiry Interval a client can get; a longer request is answered with this in the CONNACK; 0 means 1h
   -maximum-packet-size int
     	the largest packet accepted from a client, in bytes, at most 268435455 (the MQTT limit); 0 means 64 MiB
+  -mqtt3
+    	accept MQTT 3.1 and 3.1.1 clients on the same listeners as MQTT 5; on by default since v1.5.0, give =false to answer them with CONNACK 0x84 as before (default true)
   -nats string
     	URL of the NATS server to use (default "nats://127.0.0.1:4222")
   -nats-ingest

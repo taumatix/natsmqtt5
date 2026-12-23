@@ -12,14 +12,18 @@ import (
 // client (MQTT-5.0 §6, [MQTT-6.0.0-4]).
 const webSocketSubprotocol = "mqtt"
 
+// webSocketSubprotocolV31 is the one MQTT 3.1 clients such as the older Paho
+// JavaScript library offer. It is accepted with Options.AcceptMQTT3.
+const webSocketSubprotocolV31 = "mqttv3.1"
+
 // WebSocketHandler returns an http.Handler that serves MQTT over WebSocket
 // (MQTT-5.0 §6). Mount it on any path of an http.Server (plain or TLS) and
 // browsers and hosted clients can connect to the same broker, sessions and
 // subscriptions as the TCP listener. Each upgraded connection is handed to the
 // same state machine as a TCP one; nothing else differs.
 //
-// The handler negotiates the "mqtt" subprotocol and refuses a client that
-// offers none [MQTT-6.0.0-4]; every MQTT packet travels in a binary frame
+// The handler negotiates the "mqtt" subprotocol (and "mqttv3.1" with
+// Options.AcceptMQTT3) and refuses a client that offers none [MQTT-6.0.0-4]; every MQTT packet travels in a binary frame
 // [MQTT-6.0.0-1]. A request whose Origin header names another host is refused
 // unless Options.WebSocketOriginPatterns allows it.
 //
@@ -35,8 +39,12 @@ func (b *Broker) serveWebSocket(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "broker closed", http.StatusServiceUnavailable)
 		return
 	}
+	subprotocols := []string{webSocketSubprotocol}
+	if b.opts.AcceptMQTT3 {
+		subprotocols = append(subprotocols, webSocketSubprotocolV31)
+	}
 	ws, err := websocket.Accept(w, r, &websocket.AcceptOptions{
-		Subprotocols:   []string{webSocketSubprotocol},
+		Subprotocols:   subprotocols,
 		OriginPatterns: b.opts.WebSocketOriginPatterns,
 	})
 	if err != nil {
@@ -44,7 +52,7 @@ func (b *Broker) serveWebSocket(w http.ResponseWriter, r *http.Request) {
 		b.logger.Debug("refused a WebSocket upgrade", "remote", r.RemoteAddr, "error", err)
 		return
 	}
-	if ws.Subprotocol() != webSocketSubprotocol {
+	if sp := ws.Subprotocol(); sp != webSocketSubprotocol && !(b.opts.AcceptMQTT3 && sp == webSocketSubprotocolV31) {
 		// [MQTT-6.0.0-4]: a client that does not offer "mqtt" is not speaking it.
 		_ = ws.Close(websocket.StatusPolicyViolation, "the mqtt subprotocol is required")
 		return

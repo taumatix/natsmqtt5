@@ -1,3 +1,19 @@
+# MQTT 3.1 and 3.1.1 clients are accepted by default
+
+Before this change a CONNECT of protocol level 3 or 4 got CONNACK `0x84` and the connection was closed;
+the broker spoke MQTT 5 only. Now it accepts them, and `-mqtt3=false` (`NATSMQTT5_MQTT3=false`,
+`Options.PinAcceptMQTT3: Ptr(false)`) gives the old answer.
+
+You are affected if something relied on the refusal: a client that tried 3.1.1 first and fell back to 5
+on `0x84` now stays on 3.1.1 and loses properties, reason codes and the other v5 features, and a
+deployment that uses the refusal to keep old clients off needs the flag. A client that already speaks
+MQTT 5 sees no difference. With Authenticator and Authorizer configured, a v3 client goes through both
+as any client does; a refusal reaches it as a v3 return code (4 for bad credentials, 5 for not
+authorized, 3 for anything else) instead of a reason code.
+
+Nothing else changes, and nothing is stored differently: a session belongs to the Client Identifier and
+can be resumed by a client of either version.
+
 # Migrating from v1.2 to v1.3.0
 
 v1.3.0 turns two flags on by default, both opt-in since v1.2.0. A deployment that set neither

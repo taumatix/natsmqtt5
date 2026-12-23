@@ -14,7 +14,7 @@ cmd/natsmqtt5            flags, environment, TLS files, SIGHUP reload, signals; 
        ├─ jsassets       the replica count a JetStream asset is declared with
        ├─ auth           authentication and authorization interfaces (auth/scram, auth/credentials and auth/rules implement one each; auth/revocation checks CRLs and OCSP for the command)
        ├─ topic          topic rules and the topic ⇄ subject mapping
-       └─ packet         the MQTT 5 wire codec
+       └─ packet         the MQTT 5 wire codec, and the 3.1 and 3.1.1 one (legacy.go)
 ```
 
 Everything but `cmd/` is under `internal/domains/`.

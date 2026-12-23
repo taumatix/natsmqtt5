@@ -58,7 +58,7 @@
   </aside>
   <article class="content">
     <h1>Limits and conformance</h1>
-    <nav class="toc" aria-label="On this page"><a href="#mqtt-5-coverage">MQTT 5 coverage</a><a href="#known-gaps-in-v140">Known gaps in v1.4.0</a><a href="#versioning">Versioning</a><a href="#built-against">Built against</a></nav>
+    <nav class="toc" aria-label="On this page"><a href="#mqtt-5-coverage">MQTT 5 coverage</a><a href="#mqtt-31-and-311-clients">MQTT 3.1 and 3.1.1 clients</a><a href="#known-gaps-in-v140">Known gaps in v1.4.0</a><a href="#versioning">Versioning</a><a href="#built-against">Built against</a></nav>
     <h2 id="mqtt-5-coverage">MQTT 5 coverage</h2>
 <p>All fifteen control packet types are handled. The repository has a <a href="https://github.com/taumatix/natsmqtt5/blob/main/CONFORMANCE.md">statement-by-statement review</a> of the specification's 252 numbered conformance statements, with the tests that cite each one. It lists no statement as violated. It is the project's own review, so also look at the outside check.</p>
 <p>The <a href="https://github.com/taumatix/natsmqtt5/blob/main/conformance/PAHO.md">Eclipse Paho MQTT 5 interoperability suite</a> has 27 tests; 24 pass in at least one of three broker configurations. The other three expect behaviour this setup does not have:</p>
@@ -68,6 +68,16 @@
 <li>one copy of a message for overlapping subscriptions (the broker sends one per subscription, which MQTT 5 allows).</li>
 </ul>
 <p>QoS 2 is granted on shared subscriptions; <code>-shared-qos2=false</code> grants QoS 1.</p>
+<h2 id="mqtt-31-and-311-clients">MQTT 3.1 and 3.1.1 clients</h2>
+<p>The CONNECT names the version (<code>MQTT</code> level 4 for 3.1.1, <code>MQIsdp</code> level 3 for 3.1) and the connection keeps it. <code>-mqtt3=false</code> refuses them as releases before v1.5.0 did.</p>
+<ul>
+<li>A v5 publisher's properties are not sent to a v3 subscriber; a v3 publisher's message reaches a v5 subscriber with none. Retained messages and Will Messages are shared.</li>
+<li>Clean Session 0 keeps the session for <code>-max-session-expiry</code> after the connection ends. A session belongs to the Client Identifier, so a v3 client can resume a session a v5 client left, and the reverse.</li>
+<li>v3 has no server DISCONNECT, so where an MQTT 5 client is sent one, a v3 client's connection is closed with nothing sent. A refused publish is acknowledged and dropped; a refused SUBSCRIBE is SUBACK <code>0x80</code>.</li>
+<li>A refused CONNECT gets one of the six v3 return codes. An empty Client Identifier needs Clean Session 1 in 3.1.1, and 3.1 refuses it. Identifiers over 23 characters are accepted.</li>
+<li><code>$share/</code> subscriptions work for v3 clients as they do for v5.</li>
+</ul>
+<p>The README has the full list.</p>
 <h2 id="known-gaps-in-v140">Known gaps in v1.4.0</h2>
 <p>Operations:</p>
 <ul>

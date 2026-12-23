@@ -50,10 +50,46 @@ func (*Connect) Type() Type { return CONNECT }
 // silently, so a v3.1.1 client learns to fall back [MQTT-3.1.2-2].
 type ErrUnsupportedProtocolVersion struct {
 	Version byte
+	// Name is the Protocol Name the CONNECT carried, set when it is one of the
+	// two MQTT 3.x names or the level was 3 or 4.
+	Name string
+	// Legacy is set when the CONNECT looks like an MQTT 3.1 or 3.1.1 client: a
+	// level of 3 or 4, or the name "MQIsdp", in a pairing that is not valid
+	// ("MQIsdp" with level 4 or 5, "MQTT" with level 3). The refusal is then a v3 CONNACK
+	// with return code 1 [3.1.1:3.1.2-2] and not a v5 one.
+	Legacy bool
 }
 
 func (e *ErrUnsupportedProtocolVersion) Error() string {
 	return "mqtt: protocol version " + string('0'+rune(e.Version%10)) + " is not MQTT v5.0"
+}
+
+// decodeConnectAny decodes a CONNECT of MQTT 5, 3.1.1 or 3.1, by the Protocol
+// Name and Level it carries.
+func decodeConnectAny(r *reader) (Packet, error) {
+	save := r.pos
+	name, err := r.string()
+	if err != nil {
+		return nil, err
+	}
+	level, err := r.byte()
+	if err != nil {
+		return nil, err
+	}
+	r.pos = save
+	switch {
+	case name == protocolName && level == byte(V5):
+		return decodeConnect(r)
+	case (name == protocolName && level == byte(V311)) || (name == legacyProtocolName && level == byte(V31)):
+		c, err := decodeLegacy(CONNECT, 0, r.buf, Version(level))
+		if err != nil {
+			return nil, &LegacyConnectError{Version: Version(level), Err: err}
+		}
+		return c, nil
+	case name == legacyProtocolName || level == byte(V31) || level == byte(V311):
+		return nil, &ErrUnsupportedProtocolVersion{Version: level, Name: name, Legacy: true}
+	}
+	return decodeConnect(r)
 }
 
 func decodeConnect(r *reader) (*Connect, error) {
@@ -69,7 +105,7 @@ func decodeConnect(r *reader) (*Connect, error) {
 		return nil, err
 	}
 	if version != ProtocolVersion5 {
-		return nil, &ErrUnsupportedProtocolVersion{Version: version}
+		return nil, &ErrUnsupportedProtocolVersion{Version: version, Name: name}
 	}
 
 	flags, err := r.byte()

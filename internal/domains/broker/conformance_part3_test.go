@@ -128,7 +128,7 @@ func TestConformance_MQTT_3_12_4_1_PingreqIsAnsweredWithPingresp(t *testing.T) {
 // before any successful CONNACK; the broker may send a refusing CONNACK, and may
 // send nothing, but never a DISCONNECT (type 14).
 func TestConformance_MQTT_3_14_0_1_NoDisconnectBeforeASuccessfulConnack(t *testing.T) {
-	addr := p3Broker(t)
+	addr := p3Broker(t, func(o *broker.Options) { o.PinAcceptMQTT3 = broker.Ptr(false) })
 	cases := map[string][]byte{
 		"PINGREQ as the first packet":      {0xC0, 0x00},
 		"PUBLISH as the first packet":      p3PublishBytes(0x00, 0, "a/b", "x"),
@@ -1037,7 +1037,7 @@ func TestConformance_MQTT_4_13_1_1_MalformedPacketsAndProtocolErrorsCloseTheConn
 // at all, where the close is all there is. DISCONNECT with an error code: every
 // server DISCONNECT of serverDisconnects is followed by the close.
 func TestConformance_MQTT_4_13_2_1_AnErrorReasonCodeAlwaysClosesTheConnection(t *testing.T) {
-	addr := p3Broker(t)
+	addr := p3Broker(t, func(o *broker.Options) { o.PinAcceptMQTT3 = broker.Ptr(false) })
 
 	c := dialRaw(t, addr)
 	c.writeRaw(p3Frame(0x10, append(append(p3Str("MQTT"), 0x04, 0x02, 0x00, 0x1E), p3Str("v311")...)))

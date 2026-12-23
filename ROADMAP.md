@@ -373,6 +373,25 @@ the queue too (`durable_id_property_test.go`).
 duplicate window is still queued twice, and the live copy is sent again either way, so a connected subscriber can see it
 twice (QoS 1 allows both).
 
+## MQTT 3.1 and 3.1.1 clients: what is left
+
+**Done (2026-12-24):** the broker accepts 3.1.1 and 3.1 on every listener, by default (`-mqtt3`, README, CHANGELOG).
+**Left, in the order it limits a deployment:**
+
+- [ ] **Blocked by:** nothing. Run the Eclipse Paho MQTT 3.1.1 interoperability suite (`eclipse/paho.mqtt.testing`,
+  `interoperability/client_test.py`) the way `conformance/run-paho.sh` runs the MQTT 5 one, with an expected-results file, in CI.
+  Only hand-written bytes and `paho.mqtt.golang` have driven the v3 path.
+- [ ] **Blocked by:** nothing. Read 3.1.1 chapters 4.8 (after 4.8.0-1), 5 and 6, and the errata, and add a table of the statements like
+  `conformance/mqtt5-statements.tsv`. Today only the ids are listed.
+- [ ] **Blocked by:** real deployments. A v3 client whose publish the Authorizer refuses is acknowledged and the message dropped (3.1.1
+  section 3.3.5 allows it); closing the connection is the other allowed answer, and the one that tells the client. Which
+  one fleets of old devices want is not known.
+- [ ] **Blocked by:** real deployments. Clean Session 0 is bounded by `-max-session-expiry` (an hour by default); a device that is away
+  longer loses its session. A separate cap for v3 sessions is an option if that bites.
+- [ ] **Blocked by:** nothing. 3.1 §3.1 says a server must accept a CONNECT with the User Name flag set and the string missing, since
+  the Remaining Length decides; the decoder treats it as malformed.
+- [ ] **Blocked by:** nothing. The connected-client log line names the protocol; there is no metric or health-check count of v3 clients.
+
 # Operations (not conformance)
 
 ## The program authenticates and authorizes clients, but cannot reload or check revocation
