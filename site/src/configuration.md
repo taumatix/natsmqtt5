@@ -19,11 +19,11 @@ In the container image, pass flags after the image name or set variables with `-
 | `-health-listen` | | Address for `GET /healthz`, for example `:8084`: 200 while connected to NATS, 503 while not. Empty serves none. |
 | `-tls-cert` | | PEM certificate chain. Both listeners then serve TLS only. |
 | `-tls-key` | | PEM key for `-tls-cert` |
-| `-tls-client-crl` | | Comma-separated PEM or DER CRLs; a listed client certificate is refused. Needs `-tls-client-ca`. Needs the next release. |
-| `-tls-client-crl-stale` | `fail` | `fail` refuses certificates a CRL past its NextUpdate covers; `allow` accepts them. Needs the next release. |
-| `-tls-client-ocsp` | `false` | Ask the OCSP responder in the client certificate. Needs the next release. |
-| `-tls-client-ocsp-soft-fail` | `false` | Accept a certificate when no definite OCSP answer comes. Needs the next release. |
-| `-tls-client-ocsp-timeout` | `5s` | Time allowed for one OCSP request. Needs the next release. |
+| `-tls-client-crl` | | Comma-separated PEM or DER CRLs; a listed client certificate is refused. Needs `-tls-client-ca`. |
+| `-tls-client-crl-stale` | `fail` | `fail` refuses certificates a CRL past its NextUpdate covers; `allow` accepts them. |
+| `-tls-client-ocsp` | `false` | Ask the OCSP responder in the client certificate. |
+| `-tls-client-ocsp-soft-fail` | `false` | Accept a certificate when no definite OCSP answer comes. |
+| `-tls-client-ocsp-timeout` | `5s` | Time allowed for one OCSP request. |
 | `-log-level` | `info` | `debug`, `info`, `warn` or `error`. Logs go to standard error. |
 
 ## Protocol behaviour
@@ -50,12 +50,12 @@ In the container image, pass flags after the image name or set variables with `-
 | `-offline-queue` | `false` | Fail to start if the offline queue cannot be created. The queue is on anyway when JetStream is in use. |
 | `-no-offline-queue` | `false` | Hold messages for away sessions in memory only |
 | `-offline-queue-max-age` | `24h0m0s` | How long a queued message is kept |
-| `-max-session-expiry` | `0` (1 h) | The longest Session Expiry Interval a client can get. A longer request is answered with this in the CONNACK. Needs the next release. |
-| `-receive-maximum` | `0` (1024) | Unacknowledged QoS 1 and 2 publishes one client may have in flight, at most 65535. Needs the next release. |
-| `-maximum-packet-size` | `0` (64 MiB) | The largest packet accepted from a client, in bytes, at most 268435455. Needs the next release. |
-| `-connect-timeout` | `0` (10 s) | How long a new connection has to send CONNECT. Needs the next release. |
-| `-shared-hold-limit` | `0` (no limit) | How long a shared-subscription member may hold a QoS 1 message unacknowledged before it goes back to the group. Needs the next release. |
-| `-replicas` | `0` | JetStream replicas for the assets the broker creates, 1 to 5. With 0 a new asset gets one and an existing one keeps the count it has. Needs the next release. |
+| `-max-session-expiry` | `0` (1 h) | The longest Session Expiry Interval a client can get. A longer request is answered with this in the CONNACK. |
+| `-receive-maximum` | `0` (1024) | Unacknowledged QoS 1 and 2 publishes one client may have in flight, at most 65535. |
+| `-maximum-packet-size` | `0` (64 MiB) | The largest packet accepted from a client, in bytes, at most 268435455. |
+| `-connect-timeout` | `0` (10 s) | How long a new connection has to send CONNECT. |
+| `-shared-hold-limit` | `0` (no limit) | How long a shared-subscription member may hold a QoS 1 message unacknowledged before it goes back to the group. |
+| `-replicas` | `0` | JetStream replicas for the assets the broker creates, 1 to 5. With 0 a new asset gets one and an existing one keeps the count it has. |
 | `-storage` | `file` | `file` or `memory` for the retained, session and queue assets. Memory loses their data when the NATS server restarts. An existing asset cannot change storage. |
 | `-topic-alias-maximum` | `64` | The highest Topic Alias the broker accepts from a client, advertised in CONNACK. 0 turns inbound aliases off. |
 | `-session-sweep-interval` | | How often detached sessions past their Session Expiry Interval are discarded. A session outlives its interval by up to this long. |

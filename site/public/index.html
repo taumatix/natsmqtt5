@@ -79,12 +79,12 @@ mosquitto_sub -V 5 -h localhost -i meter-1 -c -x 600 -q 1 -t 'alerts/#' -v -C 1
 <p>Add <code>-persistent-sessions</code> and the client may come back to a different broker, or to the same one after a restart.</p>
 <h2 id="read-before-you-deploy">Read before you deploy</h2>
 <ul>
-<li><strong>Authentication is off unless you set it.</strong> Without <code>-auth-password-file</code> or <code>-tls-client-ca</code> (new in v1.4.0), every client that can reach the port may publish, subscribe and take over another client's session. v1.4.0 has no per-topic authorization; the next release adds <code>-auth-rules-file</code>. See <a href="/security/">Security</a>.</li>
+<li><strong>Authentication is off unless you set it.</strong> Without <code>-auth-password-file</code> or <code>-tls-client-ca</code> (new in v1.4.0), every client that can reach the port may publish, subscribe and take over another client's session. Per-topic authorization needs <code>-auth-rules-file</code> (new in v1.5.0). See <a href="/security/">Security</a>.</li>
 <li><strong>MQTT 3.1.1 and 3.1 clients connect to the same ports, with fewer features.</strong> They get no properties, no reason codes and no server DISCONNECT; see <a href="/limits/#mqtt-31-and-311-clients">MQTT 3.1 and 3.1.1 clients</a>.</li>
 <li><strong>A NATS outage longer than about two minutes needs a broker restart.</strong> See <a href="/operate/#nats-outages">NATS outages</a>.</li>
 <li>There is no clustering protocol of its own, no bridge to other MQTT brokers, no metrics endpoint and no configuration file.</li>
 </ul>
-<p>The rest of the gaps are on <a href="/limits/">Limits and conformance</a>. These pages describe v1.4.0.</p>
+<p>The rest of the gaps are on <a href="/limits/">Limits and conformance</a>. These pages describe v1.5.0.</p>
   </div>
 </section>
 <section class="alt">

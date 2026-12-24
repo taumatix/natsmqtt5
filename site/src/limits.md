@@ -22,14 +22,14 @@ The CONNECT names the version (`MQTT` level 4 for 3.1.1, `MQIsdp` level 3 for 3.
 
 The README has the full list.
 
-## Known gaps in v1.4.0
+## Known gaps in v1.5.0
 
 Operations:
 
-- Authentication is off unless you set it, and v1.4.0 has no per-topic authorization; `-auth-rules-file` is in the next release ([Security](/security/#authorizing-clients)).
+- Authentication is off unless you set it, and per-topic authorization needs `-auth-rules-file` ([Security](/security/#authorizing-clients)).
 - v1.3.0 and earlier stop reconnecting to NATS after a long outage, and put JetStream assets back to one replica at every restart. Both are fixed in v1.4.0 ([NATS outages](/operate/#nats-outages), [JetStream storage](/operate/#jetstream-storage)).
 - No metrics endpoint. `-health-listen` serves a health check, nothing more ([Health check](/operate/#health-check)).
-- Certificates, CA, CRLs and the password file reload on SIGHUP after v1.4.0; v1.4.0 reads them at start-up only.
+- Certificates, CA, CRLs, the password file and the rules file reload on SIGHUP since v1.5.0; v1.4.0 reads them at start-up only. An open connection is not re-checked against a new CRL.
 - The [fixed limits](/configuration/#fixed-limits). The one-hour cap on session expiry is a flag after v1.3.0.
 
 Delivery:
@@ -46,4 +46,4 @@ natsmqtt5 follows [semantic versioning](https://semver.org/). The command's flag
 
 ## Built against
 
-v1.4.0 implements MQTT Version 5.0 (OASIS Standard, 7 March 2019), is built with Go 1.26 and the `nats.go` v1.56.0 client, and is tested with an embedded `nats-server` v2.15.3. [UPSTREAM.md](https://github.com/taumatix/natsmqtt5/blob/main/UPSTREAM.md) lists the versions the main branch tracks.
+v1.5.0 implements MQTT Version 5.0 (OASIS Standard, 7 March 2019), is built with Go 1.26 and the `nats.go` v1.56.0 client, and is tested with an embedded `nats-server` v2.15.3. [UPSTREAM.md](https://github.com/taumatix/natsmqtt5/blob/main/UPSTREAM.md) lists the versions the main branch tracks.

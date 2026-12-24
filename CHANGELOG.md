@@ -13,6 +13,10 @@ honestly be reconstructed now.
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-24
+
+Per-topic authorization, certificate revocation, SIGHUP reloads, and MQTT 3.1.1 and 3.1 clients on the same listeners. One default changes: a v3 CONNECT that was refused with `0x84` now connects; `-mqtt3=false` brings the refusal back (MIGRATION.md). Install: `go install github.com/taumatix/natsmqtt5/cmd/natsmqtt5@v1.5.0`, or run `ghcr.io/taumatix/natsmqtt5:v1.5.0`.
+
 ### Added
 
 - **SIGHUP reloads the TLS certificate and key, the client CA, and the password file.** Until now rotating any of them meant a restart, which dropped every client. After `kill -HUP`, new handshakes on `-listen` and `-ws-listen` use the new files and connected clients stay connected. Every file is parsed before any is installed; if one fails (missing file, bad PEM, a certificate that does not match its key) the log gets an error line starting `reload failed`, and the old files stay in use. A user or CA you remove cannot connect again, but a connection that user already has stays up until it ends. Windows has no SIGHUP and reads the files at start-up only.
@@ -1152,7 +1156,9 @@ mapping `nats-server` uses for its own MQTT support.
 [#13]: https://github.com/taumatix/natsmqtt5/pull/13
 [#19]: https://github.com/taumatix/natsmqtt5/pull/19
 [#24]: https://github.com/taumatix/natsmqtt5/pull/24
-[Unreleased]: https://github.com/taumatix/natsmqtt5/compare/v1.3.0...HEAD
+[Unreleased]: https://github.com/taumatix/natsmqtt5/compare/v1.5.0...HEAD
+[1.5.0]: https://github.com/taumatix/natsmqtt5/compare/v1.4.0...v1.5.0
+[1.4.0]: https://github.com/taumatix/natsmqtt5/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/taumatix/natsmqtt5/compare/v1.2.2...v1.3.0
 [1.2.2]: https://github.com/taumatix/natsmqtt5/compare/v1.2.1...v1.2.2
 [1.2.1]: https://github.com/taumatix/natsmqtt5/compare/v1.2.0...v1.2.1

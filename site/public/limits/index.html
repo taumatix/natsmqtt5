@@ -58,7 +58,7 @@
   </aside>
   <article class="content">
     <h1>Limits and conformance</h1>
-    <nav class="toc" aria-label="On this page"><a href="#mqtt-5-coverage">MQTT 5 coverage</a><a href="#mqtt-31-and-311-clients">MQTT 3.1 and 3.1.1 clients</a><a href="#known-gaps-in-v140">Known gaps in v1.4.0</a><a href="#versioning">Versioning</a><a href="#built-against">Built against</a></nav>
+    <nav class="toc" aria-label="On this page"><a href="#mqtt-5-coverage">MQTT 5 coverage</a><a href="#mqtt-31-and-311-clients">MQTT 3.1 and 3.1.1 clients</a><a href="#known-gaps-in-v150">Known gaps in v1.5.0</a><a href="#versioning">Versioning</a><a href="#built-against">Built against</a></nav>
     <h2 id="mqtt-5-coverage">MQTT 5 coverage</h2>
 <p>All fifteen control packet types are handled. The repository has a <a href="https://github.com/taumatix/natsmqtt5/blob/main/CONFORMANCE.md">statement-by-statement review</a> of the specification's 252 numbered conformance statements, with the tests that cite each one. It lists no statement as violated. It is the project's own review, so also look at the outside check.</p>
 <p>The <a href="https://github.com/taumatix/natsmqtt5/blob/main/conformance/PAHO.md">Eclipse Paho MQTT 5 interoperability suite</a> has 27 tests; 24 pass in at least one of three broker configurations. The other three expect behaviour this setup does not have:</p>
@@ -78,13 +78,13 @@
 <li><code>$share/</code> subscriptions work for v3 clients as they do for v5.</li>
 </ul>
 <p>The README has the full list.</p>
-<h2 id="known-gaps-in-v140">Known gaps in v1.4.0</h2>
+<h2 id="known-gaps-in-v150">Known gaps in v1.5.0</h2>
 <p>Operations:</p>
 <ul>
-<li>Authentication is off unless you set it, and v1.4.0 has no per-topic authorization; <code>-auth-rules-file</code> is in the next release (<a href="/security/#authorizing-clients">Security</a>).</li>
+<li>Authentication is off unless you set it, and per-topic authorization needs <code>-auth-rules-file</code> (<a href="/security/#authorizing-clients">Security</a>).</li>
 <li>v1.3.0 and earlier stop reconnecting to NATS after a long outage, and put JetStream assets back to one replica at every restart. Both are fixed in v1.4.0 (<a href="/operate/#nats-outages">NATS outages</a>, <a href="/operate/#jetstream-storage">JetStream storage</a>).</li>
 <li>No metrics endpoint. <code>-health-listen</code> serves a health check, nothing more (<a href="/operate/#health-check">Health check</a>).</li>
-<li>Certificates, CA, CRLs and the password file reload on SIGHUP after v1.4.0; v1.4.0 reads them at start-up only.</li>
+<li>Certificates, CA, CRLs, the password file and the rules file reload on SIGHUP since v1.5.0; v1.4.0 reads them at start-up only. An open connection is not re-checked against a new CRL.</li>
 <li>The <a href="/configuration/#fixed-limits">fixed limits</a>. The one-hour cap on session expiry is a flag after v1.3.0.</li>
 </ul>
 <p>Delivery:</p>
@@ -98,7 +98,7 @@
 <h2 id="versioning">Versioning</h2>
 <p>natsmqtt5 follows <a href="https://semver.org/">semantic versioning</a>. The command's flags, their environment variables, defaults and the image name are the interface. Changed defaults are listed in the <a href="https://github.com/taumatix/natsmqtt5/blob/main/MIGRATION.md">migration notes</a>; read them before a minor upgrade too, since v1.3.0 changed two (<a href="/operate/#upgrading">Upgrading</a>).</p>
 <h2 id="built-against">Built against</h2>
-<p>v1.4.0 implements MQTT Version 5.0 (OASIS Standard, 7 March 2019), is built with Go 1.26 and the <code>nats.go</code> v1.56.0 client, and is tested with an embedded <code>nats-server</code> v2.15.3. <a href="https://github.com/taumatix/natsmqtt5/blob/main/UPSTREAM.md">UPSTREAM.md</a> lists the versions the main branch tracks.</p>
+<p>v1.5.0 implements MQTT Version 5.0 (OASIS Standard, 7 March 2019), is built with Go 1.26 and the <code>nats.go</code> v1.56.0 client, and is tested with an embedded <code>nats-server</code> v2.15.3. <a href="https://github.com/taumatix/natsmqtt5/blob/main/UPSTREAM.md">UPSTREAM.md</a> lists the versions the main branch tracks.</p>
 
     <nav class="pager" aria-label="Pages">
       <span><a href="/nats/">&larr; Working from NATS</a></span>
