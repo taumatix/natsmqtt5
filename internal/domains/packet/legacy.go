@@ -389,9 +389,6 @@ func encodeLegacy(p Packet, v Version) (flags byte, body []byte, err error) {
 		if err := checkStringLen("Client Identifier", p.ClientID); err != nil {
 			return 0, nil, err
 		}
-		if p.Password != nil && p.Username == "" {
-			return 0, nil, malformed("a password without a user name is not valid in MQTT %s [3.1.1:3.1.2-22]", v)
-		}
 		var cf byte
 		if p.CleanStart {
 			cf |= 0x02
@@ -405,7 +402,10 @@ func encodeLegacy(p Packet, v Version) (flags byte, body []byte, err error) {
 				cf |= 0x20
 			}
 		}
-		if p.Username != "" {
+		// A password needs the User Name flag [3.1.1:3.1.2-22], so one with no user name
+		// goes out with an empty one, which is a valid string.
+		hasUser := p.Username != "" || p.Password != nil
+		if hasUser {
 			cf |= 0x80
 		}
 		if p.Password != nil {
@@ -426,7 +426,7 @@ func encodeLegacy(p Packet, v Version) (flags byte, body []byte, err error) {
 			w.string(p.Will.Topic)
 			w.binary(p.Will.Payload)
 		}
-		if p.Username != "" {
+		if hasUser {
 			if err := checkStringLen("User Name", p.Username); err != nil {
 				return 0, nil, err
 			}

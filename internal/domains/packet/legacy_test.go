@@ -314,3 +314,18 @@ func TestEncodedLenVersionMatchesEncode(t *testing.T) {
 		assert.Equal(t, len(raw), n, v.String())
 	}
 }
+
+// The fuzzer found a CONNECT with the User Name flag set and a zero-length name
+// followed by a password: it decodes, and must encode again, with the flag still
+// set [3.1.1:3.1.2-22].
+func TestLegacyEmptyUserNameWithAPasswordEncodesAgain(t *testing.T) {
+	raw := []byte{0x10, 0x14, 0x00, 0x04, 'M', 'Q', 'T', 'T', 0x04, 0xC2, 0x00, 0x0A,
+		0x00, 0x01, 'a', 0x00, 0x00, 0x00, 0x01, 'p'}
+	raw[1] = byte(len(raw) - 2)
+	p, err := readFirst(t, raw, true)
+	require.NoError(t, err)
+	assert.Equal(t, []byte("p"), p.(*Connect).Password)
+	out, err := EncodeVersion(p, V311)
+	require.NoError(t, err)
+	assert.Equal(t, raw, out)
+}
