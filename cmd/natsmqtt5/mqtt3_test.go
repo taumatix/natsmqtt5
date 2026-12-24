@@ -27,7 +27,7 @@ import (
 // library is Eclipse Paho for Go (github.com/eclipse/paho.mqtt.golang), which
 // this module did not write.
 
-func startCommand(t *testing.T, args ...string) (tcpAddr, wsAddr string) {
+func startMQTT3Command(t *testing.T, args ...string) (tcpAddr, wsAddr string) {
 	t.Helper()
 	ns, err := natsserver.NewServer(&natsserver.Options{Host: "127.0.0.1", Port: -1, JetStream: true, StoreDir: t.TempDir(), NoLog: true, NoSigs: true})
 	require.NoError(t, err)
@@ -142,8 +142,8 @@ func dialWS(t *testing.T, url string, pool *x509.CertPool, subprotocol string) *
 
 func TestTheCommandServesMQTT3OverEveryTransport(t *testing.T) {
 	certPath, keyPath, pool := selfSigned(t, t.TempDir())
-	plainTCP, plainWS := startCommand(t)
-	tlsTCP, tlsWS := startCommand(t, "-tls-cert", certPath, "-tls-key", keyPath)
+	plainTCP, plainWS := startMQTT3Command(t)
+	tlsTCP, tlsWS := startMQTT3Command(t, "-tls-cert", certPath, "-tls-key", keyPath)
 	tlsConf := &tls.Config{RootCAs: pool, MinVersion: tls.VersionTLS12}
 
 	for name, tc := range map[string]struct {
@@ -181,8 +181,8 @@ func TestTheCommandServesMQTT3OverEveryTransport(t *testing.T) {
 // a retained message, and a Will when the connection is cut.
 func TestAThirdPartyMQTT3ClientWorksOverEveryTransport(t *testing.T) {
 	certPath, keyPath, pool := selfSigned(t, t.TempDir())
-	plainTCP, plainWS := startCommand(t)
-	tlsTCP, tlsWS := startCommand(t, "-tls-cert", certPath, "-tls-key", keyPath)
+	plainTCP, plainWS := startMQTT3Command(t)
+	tlsTCP, tlsWS := startMQTT3Command(t, "-tls-cert", certPath, "-tls-key", keyPath)
 
 	for name, tc := range map[string]struct{ url, plain string }{
 		"tcp": {"tcp://" + plainTCP, plainTCP},
@@ -273,7 +273,7 @@ func TestAThirdPartyMQTT3ClientWorksOverEveryTransport(t *testing.T) {
 // With -mqtt3=false the command answers an MQTT 3.1.1 CONNECT as it did before
 // 3.1.1 was accepted: a CONNACK with Reason Code 0x84, in the MQTT 5 layout.
 func TestTheCommandRefusesMQTT3WithTheFlagOff(t *testing.T) {
-	tcp, _ := startCommand(t, "-mqtt3=false")
+	tcp, _ := startMQTT3Command(t, "-mqtt3=false")
 	nc, err := net.DialTimeout("tcp", tcp, 5*time.Second)
 	require.NoError(t, err)
 	defer nc.Close()
