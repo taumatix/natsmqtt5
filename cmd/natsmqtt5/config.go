@@ -9,6 +9,7 @@ import (
 	"github.com/nats-io/nats.go/jetstream"
 	"github.com/taumatix/natsmqtt5/internal/domains/auth/credentials"
 	"github.com/taumatix/natsmqtt5/internal/domains/auth/revocation"
+	"github.com/taumatix/natsmqtt5/internal/domains/auth/rules"
 	"github.com/taumatix/natsmqtt5/internal/domains/broker"
 	"io"
 	"log/slog"
@@ -37,6 +38,8 @@ type config struct {
 	reloaders []func() error
 	// live is the TLS and password material the first reloader re-reads; nil with neither.
 	live *liveFiles
+	// authRules is the parsed -auth-rules-file, nil without one; see reloadAuthRules.
+	authRules *rules.Rules
 }
 
 // parseConfig resolves the command line against the environment. An explicit
@@ -97,6 +100,7 @@ func parseConfig(args []string, getenv func(string) string, stderr io.Writer) (*
 		tlsClientCA     = fs.String("tls-client-ca", "", "path to PEM CA certificates; with -tls-cert, a client may present a certificate signed by one of them, and its Common Name is its identity. A client without a certificate still connects, so it can use -auth-password-file; with neither a certificate nor a password it is refused; re-read on SIGHUP")
 		authPasswords   = fs.String("auth-password-file", "", "path to a file of user:bcrypt-hash lines (as htpasswd -nB writes); a client that sends a User Name must send the matching Password; re-read on SIGHUP")
 		authAnyClientID = fs.Bool("auth-any-client-id", false, "let an authenticated client use any Client Identifier; by default it must be the client's identity or start with the identity and a '-', since a session belongs to its identifier and another client that takes it over gets its subscriptions and queued messages")
+		authRulesFile   = fs.String("auth-rules-file", "", "path to a rules file saying which topics each identity may publish to and subscribe to, and which Client Identifiers it may use (see the README, \"Authorizing clients\"); with it, anything not granted is denied; needs -auth-password-file or -tls-client-ca")
 		logLevel        = fs.String("log-level", "info", "debug, info, warn or error")
 		showVersion     = fs.Bool("version", false, "print the version and exit")
 	)
@@ -205,8 +209,21 @@ func parseConfig(args []string, getenv func(string) string, stderr io.Writer) (*
 	if err := live.load(); err != nil {
 		return nil, err
 	}
-	// Set only when there is one: a nil *Authenticator stored in the interface field is not a nil
-	// interface, and the broker would call it.
+
+	var authRules *rules.Rules
+	if *authRulesFile != "" {
+		if live.authn == nil {
+			return nil, errors.New("-auth-rules-file needs -auth-password-file or -tls-client-ca: rules are per identity")
+		}
+		// UserNames follows a password-file reload, so the identifier check sees the users in force.
+		opts := rules.Options{SkipClientIDCheck: *authAnyClientID, Identities: live.authn.UserNames}
+		var err error
+		if authRules, err = rules.Open(*authRulesFile, opts); err != nil {
+			return nil, fmt.Errorf("-auth-rules-file: %w", err)
+		}
+		live.authn.ClientIDs = authRules
+	}
+
 	var natsOpts []nats.Option
 	if *creds != "" {
 		natsOpts = append(natsOpts, nats.UserCredentials(*creds))
@@ -281,7 +298,10 @@ func parseConfig(args []string, getenv func(string) string, stderr io.Writer) (*
 		wsPath:       *wsPath,
 		healthListen: *healthListen,
 		tls:          tlsConfig,
+		authRules:    authRules,
 	}
+	// Set only when there is one: a nil *Authenticator stored in the interface field is not a nil
+	// interface, and the broker would call it.
 	if live.authn != nil {
 		cfg.broker.Authenticator = live.authn
 	}
@@ -289,6 +309,9 @@ func parseConfig(args []string, getenv func(string) string, stderr io.Writer) (*
 	if *tlsCert != "" || *authPasswords != "" {
 		cfg.live = live
 		cfg.reloaders = append(cfg.reloaders, live.load)
+	}
+	if authRules != nil {
+		cfg.broker.Authorizer = authRules
 	}
 	return cfg, nil
 }

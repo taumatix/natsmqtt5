@@ -95,6 +95,11 @@ func runContext(ctx context.Context, args []string, getenv func(string) string, 
 		}
 	}()
 
+	// After the password file reload, so the identifier check sees the users now in force; the
+	// broker exists only now, which is why this one is not appended in parseConfig.
+	if cfg.authRules != nil {
+		cfg.reloaders = append(cfg.reloaders, func() error { return cfg.reloadAuthRules(ctx, brk) })
+	}
 	reloadOnSignal(ctx, cfg.reloaders, cfg.broker.Logger)
 	cfg.broker.Logger.Info("starting", "version", binaryVersion(), "listen", cfg.broker.Listen, "nats", cfg.broker.NATSURL)
 	if cfg.healthListen != "" {

@@ -3,6 +3,8 @@ Usage of natsmqtt5:
     	let an authenticated client use any Client Identifier; by default it must be the client's identity or start with the identity and a '-', since a session belongs to its identifier and another client that takes it over gets its subscriptions and queued messages
   -auth-password-file string
     	path to a file of user:bcrypt-hash lines (as htpasswd -nB writes); a client that sends a User Name must send the matching Password; re-read on SIGHUP
+  -auth-rules-file string
+    	path to a rules file saying which topics each identity may publish to and subscribe to, and which Client Identifiers it may use (see the README, "Authorizing clients"); with it, anything not granted is denied; needs -auth-password-file or -tls-client-ca
   -away-buffer-messages int
     	with no offline queue, how many QoS 1 and 2 messages to hold in memory per session that is away (0 means 1000, negative holds none, at most 2048); a session that overflows is ended and its client told Session Present 0
   -close-behind-clients

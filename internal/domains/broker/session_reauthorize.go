@@ -233,3 +233,29 @@ func (b *Broker) forwardReauthorize(ctx context.Context, clientID string) error 
 		return nil
 	}
 }
+
+// ReauthorizeAll runs [Broker.Reauthorize]'s sweep over every session this broker holds, for a
+// policy that changed for everyone at once (a reloaded rules file). Other brokers on the same NATS
+// server are not asked: each applies its own reload. Sessions held nowhere are re-checked when they
+// resume. It carries on past a session it could not check and returns the errors joined.
+func (b *Broker) ReauthorizeAll(ctx context.Context) error {
+	if b.opts.Authorizer == nil {
+		return nil
+	}
+	b.mu.Lock()
+	ids := make([]string, 0, len(b.sessions))
+	for id := range b.sessions {
+		ids = append(ids, id)
+	}
+	b.mu.Unlock()
+	var errs []error
+	for _, id := range ids {
+		if _, err := b.reauthorizeLocal(ctx, id); err != nil {
+			errs = append(errs, err)
+			if ctx.Err() != nil {
+				break
+			}
+		}
+	}
+	return errors.Join(errs...)
+}

@@ -375,7 +375,7 @@ twice (QoS 1 allows both).
 
 # Operations (not conformance)
 
-## The program authenticates clients, but cannot authorize them or reload
+## The program authenticates and authorizes clients, but cannot reload or check revocation
 
 **Done (2026-12-18):** `-auth-password-file` (bcrypt) and `-tls-client-ca` on one listener, with the Client
 Identifier bound to the identity (`cmd/natsmqtt5/auth_test.go`: a real NATS server, TLS sockets and wss).
@@ -385,22 +385,31 @@ Identifier bound to the identity (`cmd/natsmqtt5/auth_test.go`: a real NATS serv
 revocation of client certificates by CRL (`-tls-client-crl`) and OCSP (`-tls-client-ocsp`)
 (`cmd/natsmqtt5/revocation_test.go`, real TLS sockets, a real OCSP responder over HTTP).
 
+**Done (2026-12-24):** `-auth-rules-file` (`internal/domains/auth/rules`, `cmd/natsmqtt5/rules_test.go`): publish and
+subscribe grants per identity with `%u`/`%c`, subscribe checked by filter coverage, deny by default, and per-identity
+Client Identifier prefixes with a check that two known identities cannot claim the same one. The identity is
+the Common Name or user name as one string (pinned in `credentials_test.go` and the e2e test). SIGHUP re-reads the
+rules and removes the subscriptions and Wills they no longer grant without closing connections.
+
 **Left, in this order:**
 
-1. Per-topic authorization. `internal/domains/auth` has the `Authorizer`; the command sets none, so any
-   authenticated client can publish and subscribe on any topic. It needs a rule format (per user or per
-   certificate identity, topic filters with `%u`/`%c` substitution is the usual one) before code. A rules file
-   appends its own function to `config.reloaders` to be re-read on SIGHUP.
-2. SCRAM-SHA-256 through `-auth-password-file`: `auth/scram` exists and the command does not offer it, so
+1. SCRAM-SHA-256 through `-auth-password-file`: `auth/scram` exists and the command does not offer it, so
    a client that cannot send a password over TLS cannot use enhanced authentication.
-3. Close live sessions on revocation. A certificate revoked, a user removed or a CA dropped only stops the
+2. Close live sessions on revocation. A certificate revoked, a user removed or a CA dropped only stops the
    next connection; the open one runs until it ends. The broker needs a way to close sessions by identity
    (or by certificate serial), then an opt-in flag to do it after a reload.
-4. Fetch CRLs without an operator. `-tls-client-crl` reads files, so a CRL that expires fails the
+3. Fetch CRLs without an operator. `-tls-client-crl` reads files, so a CRL that expires fails the
    certificates it covers until someone replaces it. Reload on a timer or a file change, and fetching the CRL
    Distribution Point URLs, would close that; delta CRLs and Issuing Distribution Points are refused today.
-5. OCSP only asks about the leaf certificate, one request per uncached handshake and no single-flight, and
+4. OCSP only asks about the leaf certificate, one request per uncached handshake and no single-flight, and
    does not use must-staple or a nonce. An offline option (a file of pre-fetched responses) is not built.
+5. Rules follow-ups: (a) explicit `deny` lines, for "everything under `site/` except `site/private/#`"; (b) a
+   password user and a certificate share one identity namespace, so a certificate whose Common Name equals a user
+   name gets that user's rules; tagging the two (or refusing the clash at CONNECT) would remove the operator's
+   burden; (c) the identifier-overlap check cannot see certificate identities that have no block, so a
+   prefix granted to a named identity can still collide with a certificate identity issued later; (d) a rule's
+   maximum QoS and retain flag; (e) a reload that removes an identity's rights leaves its connection open and
+   its client is not told which filters it lost.
 
 ## Splitting the engine
 

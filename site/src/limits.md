@@ -14,7 +14,7 @@ QoS 2 is granted on shared subscriptions; `-shared-qos2=false` grants QoS 1.
 
 Operations:
 
-- Authentication is off unless you set it, and there is no per-topic authorization ([Security](/security/)).
+- Authentication is off unless you set it, and v1.4.0 has no per-topic authorization; `-auth-rules-file` is in the next release ([Security](/security/#authorizing-clients)).
 - v1.3.0 and earlier stop reconnecting to NATS after a long outage, and put JetStream assets back to one replica at every restart. Both are fixed in v1.4.0 ([NATS outages](/operate/#nats-outages), [JetStream storage](/operate/#jetstream-storage)).
 - No metrics endpoint. `-health-listen` serves a health check, nothing more ([Health check](/operate/#health-check)).
 - Certificates, CA, CRLs and the password file reload on SIGHUP after v1.4.0; v1.4.0 reads them at start-up only.

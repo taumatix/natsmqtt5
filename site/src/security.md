@@ -20,12 +20,59 @@ natsmqtt5 -nats nats://localhost:4222 -listen :8883 -ws-listen :8084 \
 
 Limits:
 
-- An authenticated client can still publish and subscribe on any topic, apart from `$` topics. There is no per-topic authorization.
+- Without `-auth-rules-file` (not in v1.4.0, see [below](#authorizing-clients)), an authenticated client can publish and subscribe on any topic, apart from `$` topics.
 - A CONNECT that names an Authentication Method is refused with `0x8C`.
 - Without `-tls-cert`, passwords cross the network in clear text.
 - Give the broker its own NATS user with only the permissions below. They limit what the broker, and therefore all MQTT clients together, can reach in NATS.
 
 Without these flags, make the ports reachable only by clients you trust, with a firewall, a private network or a VPN. Authentication beyond this is an open item on the [roadmap](https://github.com/taumatix/natsmqtt5/blob/main/ROADMAP.md).
+
+## Authorizing clients
+
+This section describes the next release; v1.4.0 has no `-auth-rules-file`.
+
+`-auth-rules-file rules` says which topics each identity may publish to and subscribe to, and which Client Identifiers it may use. It needs `-auth-password-file` or `-tls-client-ca`. Once it is given, anything not granted is denied, so an identity with no block can connect and do nothing. Grants only add up; there are no deny lines.
+
+```
+# Blank lines and lines starting with # are skipped.
+identity bridge-hq
+  publish    site/%u/#
+  subscribe  commands/%u/+  shared/#
+  clientid   bridge-hq-
+
+identity bob
+  readwrite  chat/#
+
+identity *
+  subscribe  announcements/#
+```
+
+- `identity NAME` opens a block. NAME is a password user or a certificate's Common Name (else first DNS name), compared as one string: `ops@example.com` is a name like any other. Quote a name with spaces. An unquoted `*` is every identity.
+- `publish`, `subscribe` and `readwrite` take topic filters. `%u` is the identity, `%c` the Client Identifier, `%%` a `%`. A rule whose `%u` or `%c` value is empty or holds `+`, `#` or `/` grants nothing.
+- A publish is allowed when the topic matches a granted filter. A subscribe is allowed when a granted filter **covers** the requested one: `sensors/#` covers `sensors/a/+`, `sensors/+` does not cover `sensors/#`, and `#` needs a grant of `#`. A shared subscription is checked on the filter under `$share/group/`. A Will is checked as a publish at CONNECT.
+- A denied publish gets `0x87` in the PUBACK or PUBREC, a denied filter `0x87` in the SUBACK.
+- `clientid` lists prefixes and `clientid-exact` whole identifiers an identity may use, with `%u` for the identity. If the identity's block or the `*` block lists any, they replace the default of the identity or `identity-` and a suffix. `-auth-any-client-id` overrides them.
+
+A session belongs to its Client Identifier, so an identity that may use an identifier can resume the session under it. The broker refuses to start, and refuses a reload, when two identities it knows (block names and password users) could use the same identifier. It cannot see a certificate identity that has no block: have the CA issue only the Common Names you intend, give each identity a prefix no other identity's identifiers start with, and do not issue a certificate whose Common Name is a password user's name, since the rules treat the two as the same identity.
+
+A Mosquitto bridge's `remote_clientid` defaults to `name.hostname` ([mosquitto.conf](https://mosquitto.org/man/mosquitto-conf-5.html)). For a bridge connection named `hq` with a certificate whose Common Name is `bridge-hq`:
+
+```
+identity bridge-hq
+  publish    site/#
+  subscribe  commands/#
+  clientid   hq.
+```
+
+Home Assistant generates a client ID unless one is set under *Other settings* of the broker ([docs](https://www.home-assistant.io/integrations/mqtt/)), so a prefix cannot match it. Set the Client ID and list a prefix that covers it:
+
+```
+identity ha-home
+  readwrite  ha/%u/#
+  clientid   homeassistant-
+```
+
+`kill -HUP` re-reads the rules file along with the TLS files and the password file (needs the next release). A subscription or Will the new rules no longer grant is removed from connected sessions without closing the connection. A file that does not parse changes nothing. Identifier rules apply to the next CONNECT; a client that is connected keeps its identifier.
 
 ## TLS
 
