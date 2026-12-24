@@ -553,7 +553,11 @@ func TestV311_3_10_4_Unsubscribe(t *testing.T) {
 func TestV311_3_3_1_RetainedMessages(t *testing.T) {
 	addr := startBroker(t, startNATS(t))
 	pub, _ := connectV3(t, addr, v311Connect(cleanSession, utf("ret-pub")))
-	pub.send(v3Publish(0x31, "r/a", 0, "kept"))
+	// QoS 1, so the PUBACK says the message is retained before anyone subscribes.
+	// At QoS 0 the subscriber could win the race and get "kept" as a live
+	// delivery with RETAIN 0 (seen on CI, 2026-12-24).
+	pub.send(v3Publish(0x33, "r/a", 7, "kept"))
+	pub.expect(0x40, 0x02, 0x00, 0x07)
 
 	sub, _ := connectV3(t, addr, v311Connect(cleanSession, utf("ret-sub")))
 	require.Equal(t, byte(0), sub.subscribeAfterRetained(t, 1, "r/a", 0))

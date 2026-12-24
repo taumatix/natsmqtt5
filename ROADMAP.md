@@ -678,9 +678,12 @@ long at eight phases: it closes the client with the old margin and not with the 
 leader election of 7.5 to 9 s was the cause of the CI flake: `TestClusterAKilledWillBucketLeaderClosesNoClientAtTheDefaultCheckInterval`
 passes with and without the fix (the election it gets is shorter than 7.5 s), so no real-NATS test fails without it.
 
-## A claim of a session during a leader election is refused after 5 s
+## A claim of a session during a leader election was refused after 5 s (limit raised to 20 s, 2026-12-24)
 
-**Blocked by:** a decision on what a client should see, and a measurement.
+`sessionstore.ClaimTimeout` (20 s) replaced `OpTimeout` on `ClaimFor`, after the third failure below. Whether it holds is known
+once the `cluster` job has run some weeks without `0x83` at `killed_expiry_cluster_test.go:64`; the election time itself is still
+unmeasured (the test logs the CONNACK time). If it fails again, measure before raising the limit further. The text below is what
+was known before the change.
 
 On 2026-12-21, CI on the merge commit of the v1.4.0 release failed once in the `cluster` job:
 `TestClusterASessionReleasedFromACutOffBrokerIsDisconnectedThereAndResumedElsewhere_MQTT_4_1_0_2` got its CONNACK 5.001 s after the
