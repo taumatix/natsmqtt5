@@ -292,6 +292,7 @@ func TestFlippingDefaultsCanBePinnedEitherWay(t *testing.T) {
 		{"outbound-topic-aliases", func(c *config) *bool { return c.broker.PinOutboundTopicAliases }},
 		{"shared-qos2", func(c *config) *bool { return c.broker.PinSharedQoS2 }},
 		{"queue-plain-publishes", func(c *config) *bool { return c.broker.PinQueuePlainPublishes }},
+		{"mqtt3", func(c *config) *bool { return c.broker.PinAcceptMQTT3 }},
 	} {
 		t.Run(tc.flag, func(t *testing.T) {
 			cfg, err := parseConfig(nil, env(nil), io.Discard)

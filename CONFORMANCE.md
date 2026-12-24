@@ -61,6 +61,16 @@ socket against an embedded `nats-server`, citing the statement ([CONTRIBUTING.md
 A few statements are covered at the codec level (`packet`, `topic`), where the statement is about
 the encoding; the row names the test either way.
 
+## MQTT 3.1 and 3.1.1
+
+The table above is MQTT 5's. The broker also accepts 3.1.1 and 3.1 clients (README, "MQTT 3.1 and 3.1.1
+clients"), tested against the packets of the 3.1.1 specification and the IBM 3.1 specification, written out
+byte for byte in `internal/domains/broker/mqtt3_test.go` and `internal/domains/packet/legacy_test.go`. Those
+tests cite a 3.1.1 statement as `[3.1.1:3.1.2-24]` and name it `V311_3_1_2_24`, never as `[MQTT-3.1.2-24]`,
+because that form is MQTT 5's and the same number there is another statement. `TestEveryMQTT311StatementACommentCitesIsInTheSpecification`
+checks each citation against `conformance/mqtt311-statement-ids.txt`. There is no per-statement table for
+3.1.1: chapters 1 to 4 were read on 2026-12-24 and chapters 5 and 6 were not.
+
 ## Not implemented, and why it is allowed
 
 These are features the specification lets a Server leave out. A statement behind one is

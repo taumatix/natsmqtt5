@@ -76,6 +76,7 @@ func parseConfig(args []string, getenv func(string) string, stderr io.Writer) (*
 		escapeWildcards = fs.Bool("escape-nats-wildcards", false, "accept topics containing *, >, spaces and other whitespace by escaping them in the NATS subject (not readable by nats-server's own MQTT listener; choose before you have data)")
 		restrictDollar  = fs.Bool("restrict-dollar-topics", true, "refuse publishes and subscriptions on topics starting with $ (MQTT 5.0 section 4.7.2), except $share/ subscriptions; give =false to allow them")
 		outboundAliases = fs.Bool("outbound-topic-aliases", true, "send Topic Aliases to a client that offers a Topic Alias Maximum; give =false to send none")
+		mqtt3           = fs.Bool("mqtt3", true, "accept MQTT 3.1 and 3.1.1 clients on the same listeners as MQTT 5; on by default since v1.5.0, give =false to answer them with CONNACK 0x84 as before")
 		maxQoS          = fs.Int("max-qos", 2, "highest QoS the broker accepts (0, 1 or 2)")
 		storage         = fs.String("storage", "file", "where the JetStream assets the broker creates keep their data: file or memory; memory loses retained messages, sessions and queued messages when the NATS server restarts, and an existing asset cannot change storage")
 		replicas        = fs.Int("replicas", 0, "JetStream replicas for the assets the broker creates (1 to 5); 0 gives a new asset one and leaves an existing one at the count it has")
@@ -288,6 +289,7 @@ func parseConfig(args []string, getenv func(string) string, stderr io.Writer) (*
 			OfflineQueueReplicas:      *replicas,
 			MaximumQoS:                broker.Ptr(uint8(*maxQoS)),
 			PinSharedQoS2:             pinned("shared-qos2", *sharedQoS2),
+			PinAcceptMQTT3:            pinned("mqtt3", *mqtt3),
 			PinQueuePlainPublishes:    pinned("queue-plain-publishes", *queuePlain),
 			PublisherClockExpiry:      *pubClock,
 			ServerKeepAlive:           uint16(*keepAlive),

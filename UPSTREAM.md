@@ -21,6 +21,28 @@ controls. This file says which versions it was built and checked against.
     a community portal and was not fetched. 2026-11-23: fetched the same page again: still
     the approved standard (07 March 2019), no successor or errata mentioned.
 
+- name: mqtt-3-1-1-specification
+  kind: literal
+  value: "MQTT Version 3.1.1, OASIS Standard, 2014-10-29"
+  checked: 2026-12-24
+  note: >-
+    the contract for clients that connect with protocol name "MQTT" and level 4. Fetched
+    docs.oasis-open.org/mqtt/mqtt/v3.1.1/os/mqtt-v3.1.1-os.html on 2026-12-24 and read chapters 1 to
+    4 (the byte layouts of every packet, Tables 2.2 and 3.1, and the statements up to 4.8.0-1);
+    chapter 5 on security and chapter 6 on WebSocket were not read. The tests cite its statements
+    as [3.1.1:3.1.2-24] and not as [MQTT-3.1.2-24], which is MQTT 5's form. The OASIS errata for
+    3.1.1 were not read.
+
+- name: mqtt-3-1-specification
+  kind: literal
+  value: "MQTT V3.1 Protocol Specification, IBM and Eurotech, 2010"
+  checked: 2026-12-24
+  note: >-
+    the contract for clients that connect with protocol name "MQIsdp" and level 3. Fetched
+    public.dhe.ibm.com/software/dw/webservices/ws-mqtt/mqtt-v3r1.html on 2026-12-24 (mqtt.org lists it as
+    kept for historical reference) and read sections 2 to 3 and 4.1. It defines no SUBACK failure
+    code and no Session Present bit; the broker sends 0x80 and never sets the bit.
+
 - name: scram-rfcs
   kind: literal
   value: "RFC 5802 (SCRAM), RFC 7677 (SCRAM-SHA-256)"
@@ -74,6 +96,16 @@ controls. This file says which versions it was built and checked against.
     import it. v0.24.0 (2026-11-24) resolves inbound topic aliases before delivery, fixes
     drops during a QoS 1 or 2 exchange and needs Go 1.26.0, which go.mod already requires;
     the suite passes on it.
+- name: paho-mqtt-golang
+  kind: github-release
+  repo: eclipse-paho/paho.mqtt.golang
+  tag: v1.5.2
+  checked: 2026-12-24
+  note: >-
+    the third-party MQTT 3.1.1 and 3.1 client the end-to-end tests of those protocols use
+    (cmd/natsmqtt5/mqtt3_test.go). Only the tests import it. It is dual-licensed EPL-2.0 or
+    EDL-1.0 (BSD-3-Clause), the licence family of paho.golang above, and brings
+    gorilla/websocket, golang.org/x/net and golang.org/x/sync into the module graph.
 ```
 
 ## What each pin means

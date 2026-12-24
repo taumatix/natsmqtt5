@@ -97,7 +97,10 @@ jobs:
           check-latest: true
 
       - name: Fuzz the packet decoder
-        run: go test ./internal/domains/packet/ -run FuzzRead -fuzz FuzzRead -fuzztime 60s
+        run: go test ./internal/domains/packet/ -run '^FuzzRead$' -fuzz '^FuzzRead$' -fuzztime 60s
+
+      - name: Fuzz the MQTT 3.1 and 3.1.1 decoder
+        run: go test ./internal/domains/packet/ -run '^FuzzReadLegacy$' -fuzz '^FuzzReadLegacy$' -fuzztime 60s
 
       - name: Fuzz the topic mapping
         run: go test ./internal/domains/topic/ -run FuzzSubjectRoundTrip -fuzz FuzzSubjectRoundTrip -fuzztime 60s

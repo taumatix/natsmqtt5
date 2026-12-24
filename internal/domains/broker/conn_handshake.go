@@ -26,12 +26,14 @@ func (c *conn) handshake(ctx context.Context) (time.Duration, error) {
 	if err := c.nc.SetReadDeadline(time.Now().Add(c.broker.opts.connectTimeout)); err != nil {
 		return 0, err
 	}
-	pkt, err := packet.Read(c.r, c.broker.opts.maximumPacketSize)
+	pkt, err := packet.ReadFirst(c.r, c.broker.opts.maximumPacketSize, c.broker.opts.AcceptMQTT3)
 	if err != nil {
 		return 0, c.rejectHandshake(err)
 	}
 	cp, ok := pkt.(*packet.Connect)
-	if !ok {
+	if ok {
+		c.protoVersion.Store(uint32(cp.ProtocolVersion))
+	} else {
 		// "the first packet sent from the Client to the Server MUST be a
 		// CONNECT packet" [MQTT-3.1.0-1]; anything else closes the connection
 		// with no CONNACK.
@@ -43,7 +45,9 @@ func (c *conn) handshake(ctx context.Context) (time.Duration, error) {
 	}
 
 	keepAlive := cp.KeepAlive
-	if c.broker.opts.ServerKeepAlive != 0 {
+	// A v3 client cannot be told a Server Keep Alive, so it keeps the interval it
+	// asked for: overriding it would disconnect a client that pings as agreed.
+	if c.broker.opts.ServerKeepAlive != 0 && !c.legacy() {
 		keepAlive = c.broker.opts.ServerKeepAlive
 	}
 	if keepAlive == 0 {
@@ -53,11 +57,24 @@ func (c *conn) handshake(ctx context.Context) (time.Duration, error) {
 }
 
 // rejectHandshake maps a CONNECT that could not be read onto the CONNACK the
-// spec prescribes. A client speaking MQTT 3.1.1 gets 0x84 so it can fall back
-// rather than retry blindly [MQTT-3.1.2-2].
+// spec prescribes. With AcceptMQTT3 off, a client speaking MQTT 3.1.1 gets 0x84 so
+// it can fall back rather than retry blindly [MQTT-3.1.2-2]; with it on, only a
+// name and level that do not belong together are refused, in the v3 layout.
 func (c *conn) rejectHandshake(err error) error {
-	var verErr *packet.ErrUnsupportedProtocolVersion
+	var (
+		verErr    *packet.ErrUnsupportedProtocolVersion
+		legacyErr *packet.LegacyConnectError
+	)
 	switch {
+	case errors.As(err, &legacyErr):
+		// "close the Network Connection without sending a CONNACK"
+		// [3.1.1:3.1.4-1]: a v3 CONNACK has no code for a malformed packet.
+		c.protoVersion.Store(uint32(legacyErr.Version))
+	case errors.As(err, &verErr) && verErr.Legacy:
+		// A name and level that do not belong together: a v3 client, and the one
+		// code it knows for this is 1 [3.1.1:3.1.2-2].
+		c.protoVersion.Store(uint32(packet.V311))
+		c.refuse(packet.UnsupportedProtocolVersion, "")
 	case errors.As(err, &verErr):
 		c.refuse(packet.UnsupportedProtocolVersion,
 			fmt.Sprintf("this broker speaks MQTT v5.0; the CONNECT declared version %d", verErr.Version))
@@ -82,10 +99,41 @@ func (c *conn) refuse(code packet.ReasonCode, reason string) {
 	c.close()
 }
 
+// legacyConnect gives an MQTT 3 CONNECT the v5 properties its fields stand for,
+// so the rest of negotiate treats it like any other, and applies the Client
+// Identifier rules of 3.1.1 §3.1.3.1 and 3.1 §3.1. ok is false when the
+// CONNECT was refused with a CONNACK.
+//
+//   - Clean Session 1 is a Session Expiry Interval of 0, and Clean Session 0 is
+//     a session kept for as long as the broker allows: the largest interval, capped
+//     to Options.MaxSessionExpiry by sessionExpiry. v3 has no interval to ask for.
+//   - A zero-length Client Identifier needs Clean Session 1 in 3.1.1
+//     [3.1.1:3.1.3-7] and is not allowed in 3.1, which wants 1 to 23 characters.
+//     Either is refused with return code 2 [3.1.1:3.1.3-8]. A longer identifier than
+//     23 is accepted, as 3.1.1 §3.1.3.1 asks of a server and other brokers do for 3.1.
+func (c *conn) legacyConnect(cp *packet.Connect) (*packet.Properties, bool) {
+	if cp.ClientID == "" && (!cp.CleanStart || c.version() == packet.V31) {
+		c.refuse(packet.ClientIdentifierNotValid, "")
+		return nil, false
+	}
+	// Receive Maximum is absent from v3, which reads as the broker's own limit.
+	props := &packet.Properties{ReceiveMaximum: packet.Uint16(c.broker.opts.receiveMaximum)}
+	if !cp.CleanStart {
+		props.SessionExpiryInterval = packet.Uint32(^uint32(0))
+	}
+	return props, true
+}
+
 func (c *conn) negotiate(ctx context.Context, cp *packet.Connect) error {
 	props := cp.Properties
 	if props == nil {
 		props = &packet.Properties{}
+	}
+	if c.legacy() {
+		var ok bool
+		if props, ok = c.legacyConnect(cp); !ok {
+			return fmt.Errorf("client identifier %q rejected for MQTT %s", cp.ClientID, c.version())
+		}
 	}
 
 	// Before any refusal below, so a CONNACK that refuses the CONNECT respects
@@ -832,6 +880,13 @@ func (c *conn) connackFits(ack *packet.Connack) bool {
 func (c *conn) fitConnack(ack *packet.Connack) {
 	c.topicAliasMax = c.broker.opts.topicAliasMax
 	c.receiveMax = c.broker.opts.receiveMaximum
+	if c.legacy() {
+		// A v3 client was told none of the CONNACK's limits and has no aliases, so
+		// the holds are those of a CONNACK that left them out: no alias, and the
+		// most QoS 2 publishes a Packet Identifier space allows.
+		c.topicAliasMax, c.receiveMax = 0, 65535
+		return
+	}
 	if c.clientMaxPacketSize == 0 || ack.Properties == nil || c.connackFits(ack) {
 		return
 	}

@@ -3,7 +3,7 @@
   "title": "natsmqtt5",
   "description": "natsmqtt5 is an MQTT 5 broker that uses the NATS server you already run to carry and store messages.",
   "headline": "MQTT 5 on the NATS you *already run*",
-  "lede": "natsmqtt5 is a broker you run next to NATS. MQTT 5 clients connect to it; topics become NATS subjects, and JetStream holds retained messages, offline queues and sessions.",
+  "lede": "natsmqtt5 is a broker you run next to NATS. MQTT 5 clients connect to it, and 3.1.1 and 3.1 clients too; topics become NATS subjects, and JetStream holds retained messages, offline queues and sessions.",
   "status": "stable",
   "license": "Apache-2.0",
   "install": "docker run -p 1883:1883 -e NATSMQTT5_NATS=nats://your-nats:4222 ghcr.io/taumatix/natsmqtt5",

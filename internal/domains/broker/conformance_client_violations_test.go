@@ -7,6 +7,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/taumatix/natsmqtt5/internal/domains/broker"
 	"github.com/taumatix/natsmqtt5/internal/domains/packet"
 )
 
@@ -79,8 +80,12 @@ func TestConnect_MQTT_3_1_0_1_AFirstPacketThatIsNotConnectClosesTheConnection(t 
 // want to accept the CONNECT ... it MAY send a CONNACK packet with Reason Code
 // of 0x84 (Unsupported Protocol Version), and then it MUST close the Network
 // Connection" [MQTT-3.1.2-1].
+//
+// MQTT 3.1 clients name themselves "MQIsdp", which a broker accepting them takes as a
+// protocol of its own, so this runs with MQTT 3 pinned off; mqtt3_test.go covers the name
+// and the level for a broker that accepts them.
 func TestConnect_MQTT_3_1_2_1_AWrongProtocolNameIsRefusedAndTheConnectionClosed(t *testing.T) {
-	addr := startConformanceBroker(t)
+	addr := startConformanceBroker(t, func(o *broker.Options) { o.PinAcceptMQTT3 = broker.Ptr(false) })
 	for _, name := range []string{"MQTX", "mqtt", "MQIsdp", ""} {
 		c := dialRaw(t, addr)
 		c.write(rawConnectBytes(name, 5, connectCleanStart, cvID))

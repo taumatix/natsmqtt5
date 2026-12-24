@@ -463,6 +463,18 @@ type Options struct {
 	// v1.3.0, Ptr(true) grants QoS 2. nil leaves the choice to the default, which
 	// is on.
 	PinSharedQoS2 *bool
+	// AcceptMQTT3 lets clients speak MQTT 3.1.1 (protocol name "MQTT", level 4)
+	// and MQTT 3.1 ("MQIsdp", level 3) on the same listeners as MQTT 5, TCP, TLS
+	// and WebSocket alike. The CONNECT names the version and the connection keeps
+	// it. On by default since v1.5.0 (CHANGELOG.md, MIGRATION.md): earlier
+	// versions answered such a CONNECT with CONNACK 0x84; set PinAcceptMQTT3 to
+	// Ptr(false) to keep doing so. README.md, "MQTT 3.1 and 3.1.1 clients", says how a
+	// v3 connection differs.
+	AcceptMQTT3 bool
+	// PinAcceptMQTT3 fixes AcceptMQTT3 whatever the default is, and beats it when
+	// both are set: Ptr(false) refuses MQTT 3 clients as before v1.5.0, Ptr(true)
+	// accepts them. nil leaves the choice to the default, which is on.
+	PinAcceptMQTT3 *bool
 	// PublisherClockExpiry counts a live message's Message Expiry Interval from when the
 	// publishing broker received it, not from when this broker did. The publisher stamps the
 	// time (sub-second) on messages that carry an interval, so the wait spent in NATS between
@@ -643,6 +655,11 @@ func (o Options) resolve() (*resolved, error) {
 	r.SharedQoS2, r.QueuePlainPublishes = true, true
 	if o.PinSharedQoS2 != nil {
 		r.SharedQoS2 = *o.PinSharedQoS2
+	}
+	// v1.5.0 default: on, unless pinned.
+	r.AcceptMQTT3 = true
+	if o.PinAcceptMQTT3 != nil {
+		r.AcceptMQTT3 = *o.PinAcceptMQTT3
 	}
 	if o.PinQueuePlainPublishes != nil {
 		r.QueuePlainPublishes = *o.PinQueuePlainPublishes

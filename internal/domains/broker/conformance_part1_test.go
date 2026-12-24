@@ -491,8 +491,11 @@ func TestConnack_MQTT_3_2_0_1(t *testing.T) {
 // accept the CONNECT packet, the Server MAY send a CONNACK packet with Reason
 // Code 0x84 (Unsupported Protocol Version) and then MUST close the Network
 // Connection" [MQTT-3.1.2-2].
+//
+// A broker that accepts MQTT 3.1 and 3.1.1 (the default) answers levels 3 and 4 with a
+// CONNACK of its own; this is the refusal of one that does not (PinAcceptMQTT3 off).
 func TestConnect_MQTT_3_1_2_2(t *testing.T) {
-	addr := startConformanceBroker(t)
+	addr := startConformanceBroker(t, func(o *broker.Options) { o.PinAcceptMQTT3 = broker.Ptr(false) })
 	for _, version := range []byte{3, 4, 6} {
 		c := dialRaw(t, addr)
 		c.write(rawConnectBytes("MQTT", version, 0x02, rawUTF8("version")))

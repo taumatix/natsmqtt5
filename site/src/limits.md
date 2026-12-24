@@ -10,6 +10,18 @@ The [Eclipse Paho MQTT 5 interoperability suite](https://github.com/taumatix/nat
 
 QoS 2 is granted on shared subscriptions; `-shared-qos2=false` grants QoS 1.
 
+## MQTT 3.1 and 3.1.1 clients
+
+The CONNECT names the version (`MQTT` level 4 for 3.1.1, `MQIsdp` level 3 for 3.1) and the connection keeps it. `-mqtt3=false` refuses them as releases before v1.5.0 did.
+
+- A v5 publisher's properties are not sent to a v3 subscriber; a v3 publisher's message reaches a v5 subscriber with none. Retained messages and Will Messages are shared.
+- Clean Session 0 keeps the session for `-max-session-expiry` after the connection ends. A session belongs to the Client Identifier, so a v3 client can resume a session a v5 client left, and the reverse.
+- v3 has no server DISCONNECT, so where an MQTT 5 client is sent one, a v3 client's connection is closed with nothing sent. A refused publish is acknowledged and dropped; a refused SUBSCRIBE is SUBACK `0x80`.
+- A refused CONNECT gets one of the six v3 return codes. An empty Client Identifier needs Clean Session 1 in 3.1.1, and 3.1 refuses it. Identifiers over 23 characters are accepted.
+- `$share/` subscriptions work for v3 clients as they do for v5.
+
+The README has the full list.
+
 ## Known gaps in v1.4.0
 
 Operations:

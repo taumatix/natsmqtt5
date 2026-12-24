@@ -39,6 +39,11 @@ type conn struct {
 
 	writeMu sync.Mutex
 
+	// protoVersion is the MQTT version the CONNECT named, packet.V5 until it
+	// is read. The handshake sets it and writers on other goroutines read it,
+	// hence atomic.
+	protoVersion atomic.Uint32
+
 	sess *session
 	// resumeVerdicts holds what authoriseResume already asked the Authorizer, so
 	// mayResume does not ask a second time during one handshake.
@@ -193,8 +198,15 @@ type conn struct {
 	connected atomic.Bool
 }
 
+// version is the MQTT version this connection speaks.
+func (c *conn) version() packet.Version { return packet.Version(c.protoVersion.Load()) } //nolint:gosec // G115: only ever stores a packet.Version
+
+// legacy reports whether the client speaks MQTT 3.1 or 3.1.1: no properties,
+// no reason codes, no server DISCONNECT.
+func (c *conn) legacy() bool { return c.version().Legacy() }
+
 func newConn(b *Broker, nc net.Conn) *conn {
-	return &conn{
+	c := &conn{
 		broker:     b,
 		nc:         nc,
 		r:          bufio.NewReaderSize(nc, 4096),
@@ -210,6 +222,8 @@ func newConn(b *Broker, nc net.Conn) *conn {
 		pulling:    make(map[*subscription]bool),
 		done:       make(chan struct{}),
 	}
+	c.protoVersion.Store(uint32(packet.V5))
+	return c
 }
 
 func (c *conn) serve(ctx context.Context) {
@@ -244,7 +258,7 @@ func (c *conn) serve(ctx context.Context) {
 		return
 	}
 	c.logger = c.logger.With("client_id", c.sess.clientID)
-	c.logger.Info("mqtt client connected")
+	c.logger.Info("mqtt client connected", "protocol", c.version().String())
 
 	c.loopStarted.Store(true)
 	go c.deliverLoop()
@@ -285,7 +299,7 @@ func (c *conn) readLoop(ctx context.Context, keepAlive time.Duration) error {
 			return errConnClosed
 		default:
 		}
-		pkt, err := packet.Read(c.r, c.broker.opts.maximumPacketSize)
+		pkt, err := packet.ReadVersion(c.r, c.broker.opts.maximumPacketSize, c.version())
 		if err != nil {
 			return c.readError(err)
 		}
@@ -561,7 +575,16 @@ func (c *conn) writePacket(p packet.Packet, final bool) (discarded bool, err err
 			return false, nil
 		}
 	}
-	raw, err := packet.Encode(p)
+	if final && c.legacy() {
+		// MQTT 3 has no server DISCONNECT: the server closes the connection and the
+		// client learns why from the close [3.1.1:3.14.4-1 binds the client only].
+		// Nothing may follow the decision to end it, as in MQTT 5.
+		c.writeMu.Lock()
+		c.disconnectSent = true
+		c.writeMu.Unlock()
+		return false, nil
+	}
+	raw, err := packet.EncodeVersion(p, c.version())
 	if err != nil {
 		return false, fmt.Errorf("encoding %s: %w", p.Type(), err)
 	}
@@ -572,7 +595,7 @@ func (c *conn) writePacket(p packet.Packet, final bool) (discarded bool, err err
 		// is still owed: a lost PUBACK or PUBREC leaves the client's exchange
 		// unfinished.
 		if bare, ok := withoutOptionalProperties(p); ok {
-			if bareRaw, err := packet.Encode(bare); err == nil && !overLimit(len(bareRaw), c.clientMaxPacketSize) {
+			if bareRaw, err := packet.EncodeVersion(bare, c.version()); err == nil && !overLimit(len(bareRaw), c.clientMaxPacketSize) {
 				p, raw = bare, bareRaw
 			}
 		}

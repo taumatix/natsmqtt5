@@ -7,6 +7,11 @@
 // statement labels such as [MQTT-3.3.1-4] are quoted verbatim from it, so a
 // reader can check any rule this package claims to enforce.
 //
+// MQTT 3.1 and 3.1.1 are read and written too (legacy.go): ReadFirst, ReadVersion and
+// EncodeVersion take a Version, and the packets decode into the same structs with
+// their properties empty. Statements of the 3.1.1 specification are cited in the
+// form [3.1.1:3.1.2-24].
+//
 // The package is transport-agnostic: Read decodes one packet from a reader and
 // Write encodes one to a writer. It has no dependencies outside the standard
 // library, and holds no connection or session state.
@@ -38,6 +43,30 @@ type Packet interface {
 // The returned error wraps ErrMalformed, ErrProtocol or ErrPacketTooLarge for
 // protocol faults; io.EOF and other I/O errors pass through unwrapped.
 func Read(r *bufio.Reader, maxPacketSize uint32) (Packet, error) {
+	return readPacket(r, maxPacketSize, V5, false)
+}
+
+// ReadVersion is Read for a connection that has settled on version v. A
+// CONNECT is not read this way: it comes first and names the version itself, see
+// ReadFirst.
+//
+// Under MQTT 3.1 or 3.1.1 the packets are the v3 wire shapes (no properties,
+// no reason codes), decoded into the same structs with the missing fields
+// empty or at the value the v3 packet implies. Under 3.1 the fixed-header flags
+// the specification calls unused are not checked.
+func ReadVersion(r *bufio.Reader, maxPacketSize uint32, v Version) (Packet, error) {
+	return readPacket(r, maxPacketSize, v, false)
+}
+
+// ReadFirst reads the first packet of a connection. With legacy set, a CONNECT
+// naming MQTT 3.1 ("MQIsdp", level 3) or MQTT 3.1.1 ("MQTT", level 4) is
+// decoded and its ProtocolVersion says which; without it, only MQTT 5 is, and
+// the others fail with ErrUnsupportedProtocolVersion, as Read does.
+func ReadFirst(r *bufio.Reader, maxPacketSize uint32, legacy bool) (Packet, error) {
+	return readPacket(r, maxPacketSize, V5, legacy)
+}
+
+func readPacket(r *bufio.Reader, maxPacketSize uint32, v Version, legacyConnect bool) (Packet, error) {
 	first, err := r.ReadByte()
 	if err != nil {
 		return nil, err
@@ -48,7 +77,7 @@ func Read(r *bufio.Reader, maxPacketSize uint32) (Packet, error) {
 	if t == 0 {
 		return nil, malformed("control packet type 0 is reserved")
 	}
-	if t != PUBLISH && flags != reservedFlags[t] {
+	if t != PUBLISH && flags != reservedFlags[t] && v != V31 {
 		return nil, malformed("%s has fixed header flags 0x%X, must be 0x%X [MQTT-2.1.3-1]",
 			t, flags, reservedFlags[t])
 	}
@@ -67,6 +96,12 @@ func Read(r *bufio.Reader, maxPacketSize uint32) (Packet, error) {
 			return nil, io.ErrUnexpectedEOF
 		}
 		return nil, err
+	}
+	if v.Legacy() {
+		return decodeLegacy(t, flags, body, v)
+	}
+	if t == CONNECT && legacyConnect {
+		return decodeConnectAny(&reader{buf: body})
 	}
 	return decode(t, flags, body)
 }
@@ -135,7 +170,17 @@ func decode(t Type, flags byte, body []byte) (Packet, error) {
 
 // Encode serialises a packet, fixed header included.
 func Encode(p Packet) ([]byte, error) {
-	flags, body, err := p.encode()
+	return EncodeVersion(p, V5)
+}
+
+// EncodeVersion serialises a packet as version v carries it. For MQTT 3.1 and
+// 3.1.1 that leaves out what those versions have no field for: properties,
+// the reason code of an acknowledgement, the subscription options past the
+// maximum QoS. A Connack's reason code becomes the Connect Return Code
+// (0 to 5), and a Suback's failures become 0x80. A v5-only packet (AUTH) is an
+// error.
+func EncodeVersion(p Packet, v Version) ([]byte, error) {
+	flags, body, err := encodeFor(p, v)
 	if err != nil {
 		return nil, err
 	}
@@ -147,6 +192,13 @@ func Encode(p Packet) ([]byte, error) {
 	out = append(out, byte(p.Type())<<4|flags)
 	out = appendVarByteInt(out, len(body))
 	return append(out, body...), nil
+}
+
+func encodeFor(p Packet, v Version) (byte, []byte, error) {
+	if v.Legacy() {
+		return encodeLegacy(p, v)
+	}
+	return p.encode()
 }
 
 // Write encodes a packet and writes it to w in a single call, so that a packet
@@ -164,7 +216,12 @@ func Write(w io.Writer, p Packet) error {
 // second copy of the body. It is what Maximum Packet Size is measured against
 // (MQTT-5.0 §2.1.4).
 func EncodedLen(p Packet) (int, error) {
-	_, body, err := p.encode()
+	return EncodedLenVersion(p, V5)
+}
+
+// EncodedLenVersion is EncodedLen for version v.
+func EncodedLenVersion(p Packet, v Version) (int, error) {
+	_, body, err := encodeFor(p, v)
 	if err != nil {
 		return 0, err
 	}

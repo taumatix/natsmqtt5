@@ -35,6 +35,7 @@ In the container image, pass flags after the image name or set variables with `-
 | `-restrict-dollar-topics` | `true` | Refuse topics starting with `$`, except `$share/` subscriptions |
 | `-escape-nats-wildcards` | `false` | Accept topics containing `*`, `>`, spaces and other whitespace. See [topic names](/nats/#topic-names). |
 | `-outbound-topic-aliases` | `true` | Send Topic Aliases to clients that offer a Topic Alias Maximum |
+| `-mqtt3` | `true` | Accept MQTT 3.1 and 3.1.1 clients on the same listeners. With `false`, they get CONNACK `0x84`. |
 | `-shared-qos2` | `true` | Grant QoS 2 on shared subscriptions. With `false`, QoS 1 is granted. |
 
 ## Storage, sessions and delivery
