@@ -691,3 +691,8 @@ points at a 5 s limit on that wait in the broker, not at the test, though I have
 whether 5 s is the right limit while a leader election runs (the test allows the client 60 s), whether a client that meets it should
 get `0x83` or have its CONNECT held longer, and how often this happens off CI. Run the test with `-count` on a loaded machine and
 print the time the election takes before changing either side. The run that failed is `50713763767` on `61316ed`.
+
+It has now failed three times in nine days, each time the same test with `CONNACK refused with 0x83` at `killed_expiry_cluster_test.go:64`
+and each time green on a re-run of the failed job: 2026-12-16 on the CI of #292 (a change to `UPSTREAM.md` only), 2026-12-21 as above, and
+2026-12-24 on `057b084` (run `51482251068`, 26.64 s test time). I have not counted the CI runs in that window, so the rate is not known;
+that is the measurement this entry asks for.
