@@ -43,6 +43,12 @@ const (
 	// JetStream is in trouble, not that it is briefly slow.
 	OpTimeout = 5 * time.Second
 
+	// ClaimTimeout bounds a CONNECT's claim of its session. A claim right after
+	// a partition heals waits for a stream leader election, which took 7.5 to
+	// 9 s in CI; the 5 s of OpTimeout refused such clients with 0x83 (the
+	// flake in TestClusterASessionReleasedFromACutOffBrokerIsDisconnected...).
+	ClaimTimeout = 20 * time.Second
+
 	// sessionSweepInterval is how often a broker looks for records no client
 	// will come back for.
 	sessionSweepInterval = 5 * time.Minute
@@ -459,7 +465,7 @@ func (s *Store) ClaimFor(ctx context.Context, clientID, identity, username strin
 	// A CONNECT waits on this, so it must fail rather than hang when JetStream
 	// does not answer: a client that is refused reconnects, one that is left
 	// waiting holds a connection open until its own patience runs out.
-	ctx, cancel := context.WithTimeout(ctx, OpTimeout)
+	ctx, cancel := context.WithTimeout(ctx, ClaimTimeout)
 	defer cancel()
 
 	key := cluster.Key(clientID)

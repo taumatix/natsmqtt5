@@ -24,6 +24,10 @@ honestly be reconstructed now.
 
 - **MQTT 3.1.1 and 3.1 clients are accepted on the same listeners as MQTT 5.** A CONNECT with protocol name `MQTT` and level 4, or `MQIsdp` and level 3, used to get a CONNACK with `0x84` and a closed connection. It now connects, over TCP, TLS, WebSocket and WebSocket over TLS (a 3.1 WebSocket client may offer the subprotocol `mqttv3.1`). `-mqtt3=false` (`NATSMQTT5_MQTT3`) restores the old answer; see MIGRATION.md. A v3 connection has no properties, no reason codes and no server DISCONNECT: where an MQTT 5 client is sent a DISCONNECT, a v3 client's connection is closed with nothing sent. Messages, retained messages and Will Messages cross between the versions, minus the properties a v3 client cannot carry. Clean Session 0 keeps a session for `-max-session-expiry`; a session can be resumed by a client of the other version. The details are in the README, "MQTT 3.1 and 3.1.1 clients". Still open: the Paho MQTT 3.1.1 interoperability suite has not been run against it, and chapters 5 and 6 of the 3.1.1 specification were not read (ROADMAP.md).
 
+### Fixed
+
+- **A CONNECT that arrives while JetStream is electing a stream leader waits for it.** The claim of the session was cut off after 5 s and the client got CONNACK `0x83`; elections after a partition heals took 7.5 to 9 s in CI. The limit is now 20 s (`sessionstore.ClaimTimeout`). A JetStream that does not answer at all still refuses the CONNECT, 15 s later than before.
+
 ## [1.4.0] - 2026-12-21
 
 New flags and two fixes. Nothing was removed and no default changed, so there is no migration. Install: `go install github.com/taumatix/natsmqtt5/cmd/natsmqtt5@v1.4.0`, or run `ghcr.io/taumatix/natsmqtt5:v1.4.0`.

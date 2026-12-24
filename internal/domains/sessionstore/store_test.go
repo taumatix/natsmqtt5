@@ -482,3 +482,11 @@ func TestSpillRecordCountsWhatEvenTheValueNamesCannotHold(t *testing.T) {
 		assert.Equal(t, uint16(i+1), e.ID, "what is kept is the oldest, in order")
 	}
 }
+
+// A claim right after a partition heals waits out a stream leader election, 7.5 to
+// 9 s in CI. The 5 s of OpTimeout refused such a CONNECT with 0x83.
+func TestClaimOutlastsALeaderElection(t *testing.T) {
+	const longestElectionSeen = 9 * time.Second
+	assert.Greater(t, ClaimTimeout, longestElectionSeen)
+	assert.Greater(t, ClaimTimeout, OpTimeout)
+}
