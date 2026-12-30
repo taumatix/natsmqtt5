@@ -13,6 +13,10 @@ honestly be reconstructed now.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A 3.1 CONNECT with the User Name or Password flag set and the field missing connects.** The 3.1 specification (section 3.1) says a server must allow for it and let the connection continue, because the Remaining Length takes precedence over the flags; the broker closed such a connection as malformed. The username is then empty and the password absent, so with `-auth-password-file` the client is refused like any client with no credentials. 3.1.1 has no such allowance and still closes the connection without a CONNACK.
+
 ## [1.5.0] - 2026-12-24
 
 Per-topic authorization, certificate revocation, SIGHUP reloads, and MQTT 3.1.1 and 3.1 clients on the same listeners. One default changes: a v3 CONNECT that was refused with `0x84` now connects; `-mqtt3=false` brings the refusal back (MIGRATION.md). Install: `go install github.com/taumatix/natsmqtt5/cmd/natsmqtt5@v1.5.0`, or run `ghcr.io/taumatix/natsmqtt5:v1.5.0`.

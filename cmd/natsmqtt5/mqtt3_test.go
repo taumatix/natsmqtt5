@@ -282,3 +282,34 @@ func TestTheCommandRefusesMQTT3WithTheFlagOff(t *testing.T) {
 	assert.Equal(t, byte(0x20), reply[0])
 	assert.Equal(t, byte(0x84), reply[3])
 }
+
+// IBM MQTT V3.1 section 3.1: "Server implementations must allow for the possibility that the User
+// Name flag is set, but the User Name string is missing. This is valid, and connections should be
+// allowed to continue." MQTT 3.1.1 has no such allowance, so the same shape is closed there without
+// a CONNACK [3.1.4-1].
+func TestTheCommandAcceptsA31ConnectWhoseFlaggedCredentialsAreMissing(t *testing.T) {
+	tcp, _ := startMQTT3Command(t)
+	dial := func(t *testing.T) func([]byte) []byte {
+		nc, err := net.DialTimeout("tcp", tcp, 5*time.Second)
+		require.NoError(t, err)
+		t.Cleanup(func() { _ = nc.Close() })
+		return rawOver(t, nc)
+	}
+
+	t.Run("3.1 with User Name and Password flags and neither field", func(t *testing.T) {
+		connect := packetOf(0x10, []byte{0x00, 0x06, 'M', 'Q', 'I', 's', 'd', 'p', 0x03, 0xC2, 0x00, 0x3C}, str("flagged31"))
+		exchange(t, dial(t), connect)
+	})
+
+	t.Run("3.1.1 with the same flags is closed without a CONNACK", func(t *testing.T) {
+		nc, err := net.DialTimeout("tcp", tcp, 5*time.Second)
+		require.NoError(t, err)
+		defer nc.Close()
+		require.NoError(t, nc.SetDeadline(time.Now().Add(5*time.Second)))
+		_, err = nc.Write(packetOf(0x10, []byte{0x00, 0x04, 'M', 'Q', 'T', 'T', 0x04, 0xC2, 0x00, 0x3C}, str("flagged311")))
+		require.NoError(t, err)
+		got, err := io.ReadAll(nc)
+		require.NoError(t, err, "the broker closes the connection")
+		assert.Empty(t, got, "and sends no CONNACK")
+	})
+}

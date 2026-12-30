@@ -137,12 +137,15 @@ func decodeConnectLegacy(r *reader, v Version) (*Connect, error) {
 		will.Payload = append([]byte(nil), payload...)
 		c.Will = will
 	}
-	if hasUsername {
+	// IBM MQTT V3.1 section 3.1: the Remaining Length takes precedence over the User Name and
+	// Password flags, so a flagged field that is not there is valid and the connection continues.
+	// MQTT 3.1.1 drops that allowance, and a flag whose field is missing is malformed.
+	if hasUsername && !(v == V31 && r.empty()) {
 		if c.Username, err = r.string(); err != nil {
 			return nil, err
 		}
 	}
-	if hasPassword {
+	if hasPassword && !(v == V31 && r.empty()) {
 		password, err := r.binary()
 		if err != nil {
 			return nil, err

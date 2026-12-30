@@ -121,6 +121,71 @@ func TestLegacyConnectFaults(t *testing.T) {
 	}
 }
 
+// IBM MQTT V3.1 section 3.1, User Name and Password: "Server implementations must allow for the
+// possibility that the User Name flag is set, but the User Name string is missing" (the same for
+// Password), "This is valid, and connections should be allowed to continue", because the Remaining
+// Length takes precedence over the flags. MQTT 3.1.1 has no such allowance: a flag whose field is
+// missing is a malformed CONNECT there [3.1.1:3.1.2-18], [3.1.1:3.1.2-19].
+func TestLegacyConnectAcceptsFlaggedFieldsThatAreMissingOnlyIn31(t *testing.T) {
+	v31 := []byte{0x00, 0x06, 'M', 'Q', 'I', 's', 'd', 'p', 0x03}
+	v311 := []byte{0x00, 0x04, 'M', 'Q', 'T', 'T', 0x04}
+	id := []byte{0x00, 0x0A, 0x00, 0x01, 'a'}
+	frame := func(hdr []byte, flags byte, tail ...byte) []byte {
+		body := append(append(append([]byte{}, hdr...), flags), id...)
+		body = append(body, tail...)
+		return append([]byte{0x10, byte(len(body))}, body...)
+	}
+
+	t.Run("3.1 user name flag, no user name", func(t *testing.T) {
+		p, err := readFirst(t, frame(v31, 0x82), true)
+		require.NoError(t, err)
+		c := p.(*Connect)
+		assert.Equal(t, "a", c.ClientID)
+		assert.Empty(t, c.Username)
+		assert.Nil(t, c.Password)
+	})
+	t.Run("3.1 user name and password flags, neither present", func(t *testing.T) {
+		p, err := readFirst(t, frame(v31, 0xC2), true)
+		require.NoError(t, err)
+		c := p.(*Connect)
+		assert.Empty(t, c.Username)
+		assert.Nil(t, c.Password)
+	})
+	t.Run("3.1 user name present, password flag, no password", func(t *testing.T) {
+		p, err := readFirst(t, frame(v31, 0xC2, 0x00, 0x01, 'u'), true)
+		require.NoError(t, err)
+		c := p.(*Connect)
+		assert.Equal(t, "u", c.Username)
+		assert.Nil(t, c.Password)
+	})
+	t.Run("3.1 a present user name is still read", func(t *testing.T) {
+		p, err := readFirst(t, frame(v31, 0x82, 0x00, 0x01, 'u'), true)
+		require.NoError(t, err)
+		assert.Equal(t, "u", p.(*Connect).Username)
+	})
+	t.Run("3.1 a will does not make the user name optional before it", func(t *testing.T) {
+		_, err := readFirst(t, frame(v31, 0x86, 0x00, 0x01, 't'), true) // will topic, no will message
+		var le *LegacyConnectError
+		require.ErrorAs(t, err, &le)
+	})
+	t.Run("3.1 half a user name is still malformed", func(t *testing.T) {
+		_, err := readFirst(t, frame(v31, 0x82, 0x00, 0x05, 'u'), true)
+		var le *LegacyConnectError
+		require.ErrorAs(t, err, &le)
+	})
+	for name, tc := range map[string][]byte{
+		"3.1.1 user name flag, no user name": frame(v311, 0x82),
+		"3.1.1 password flag, no password":   frame(v311, 0xC2, 0x00, 0x01, 'u'),
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := readFirst(t, tc, true)
+			var le *LegacyConnectError
+			require.ErrorAs(t, err, &le)
+			assert.ErrorIs(t, err, ErrMalformed)
+		})
+	}
+}
+
 // CONNACK: MQTT 3.1.1 section 3.2.2 and Table 3.1; IBM MQTT V3.1 section 3.2.
 func TestLegacyConnackBytes(t *testing.T) {
 	cases := []struct {
