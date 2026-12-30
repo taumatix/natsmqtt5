@@ -381,8 +381,11 @@ twice (QoS 1 allows both).
 - [ ] **Blocked by:** nothing. Run the Eclipse Paho MQTT 3.1.1 interoperability suite (`eclipse/paho.mqtt.testing`,
   `interoperability/client_test.py`) the way `conformance/run-paho.sh` runs the MQTT 5 one, with an expected-results file, in CI.
   Only hand-written bytes and `paho.mqtt.golang` have driven the v3 path.
-- [ ] **Blocked by:** nothing. Read 3.1.1 chapters 4.8 (after 4.8.0-1), 5 and 6, and the errata, and add a table of the statements like
-  `conformance/mqtt5-statements.tsv`. Today only the ids are listed.
+- [ ] **Blocked by:** nothing. Add a per-statement table for 3.1.1, `conformance/mqtt311-statements.tsv`, like
+  `conformance/mqtt5-statements.tsv`: id, section, who it binds, class, verdict and the tests that cite it, for the 141
+  statements of Appendix B. The ids are all listed (checked against Appendix B on 2026-12-30); the table is not. Take it
+  chapter by chapter (3.1 first, since the 3.1 CONNECT differences sit there) and have the repocheck fail when a listed id has no row.
+  Read the errata first: the 3.1.1 errata were not fetched, and Appendix B's `3.1.2.7` and `3-8.3-4` are typos of the body's ids.
 - [ ] **Blocked by:** real deployments. A v3 client whose publish the Authorizer refuses is acknowledged and the message dropped (3.1.1
   section 3.3.5 allows it); closing the connection is the other allowed answer, and the one that tells the client. Which
   one fleets of old devices want is not known.

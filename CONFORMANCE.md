@@ -69,7 +69,9 @@ byte for byte in `internal/domains/broker/mqtt3_test.go` and `internal/domains/p
 tests cite a 3.1.1 statement as `[3.1.1:3.1.2-24]` and name it `V311_3_1_2_24`, never as `[MQTT-3.1.2-24]`,
 because that form is MQTT 5's and the same number there is another statement. `TestEveryMQTT311StatementACommentCitesIsInTheSpecification`
 checks each citation against `conformance/mqtt311-statement-ids.txt`. There is no per-statement table for
-3.1.1: chapters 1 to 4 were read on 2026-12-24 and chapters 5 and 6 were not.
+3.1.1. The id list was compared on 2026-12-30 with the specification's Appendix B (141 statements); chapter 5
+has none, and the WebSocket statements of chapter 6 are the ones `websocket_test.go` already cites for MQTT 5, which
+word them the same way. What is missing is each 3.1.1 statement's class, verdict and tests.
 
 ## Not implemented, and why it is allowed
 
