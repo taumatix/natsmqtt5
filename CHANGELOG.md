@@ -16,6 +16,7 @@ honestly be reconstructed now.
 ### Added
 
 - **`GET /metrics` on the `-health-listen` address.** One gauge, `natsmqtt5_connected_clients{protocol="3.1"|"3.1.1"|"5.0"}`, in the Prometheus text format: the clients with an open connection on each protocol version. It answers anyone who can reach the listener, like `/healthz`.
+- **`-nats-tls-cert`, `-nats-tls-key` and `-nats-tls-ca` connect to a NATS server that requires a client certificate.** Before, the broker had no way to present one, so it could not use a client port (4222) that runs with `verify: true`. The cert and key go together, the CA file replaces the system roots for checking the server, and `NATSMQTT5_NATS_TLS_CERT`, `NATSMQTT5_NATS_TLS_KEY` and `NATSMQTT5_NATS_TLS_CA` set them from the environment. A missing file, a key that does not match its certificate, or a CA file with no certificate in it stops the start with the flag's name. The files are read once; rotate them with a restart.
 
 ### Fixed
 

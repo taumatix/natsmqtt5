@@ -12,6 +12,8 @@ In the container image, pass flags after the image name or set variables with `-
 | `-creds` | | NATS credentials file |
 | `-nats-user` | | NATS user name |
 | `-nats-password` | | NATS password. `NATSMQTT5_NATS_PASSWORD` keeps it out of the process list. |
+| `-nats-tls-cert`, `-nats-tls-key` | | PEM client certificate and key to present to a NATS server that verifies clients. Both or neither. |
+| `-nats-tls-ca` | | PEM file of CA certificates that sign the NATS server's certificate, instead of the system roots. |
 | `-listen` | `:1883` | MQTT listener |
 | `-ws-listen` | | MQTT over WebSocket listener, for example `:8083`. Empty serves none. |
 | `-ws-path` | `/mqtt` | WebSocket URL path. Must start with `/`. |

@@ -99,6 +99,8 @@ New in v1.5.0. Both checks run in the handshake of a client that presents a cert
 
 Use `-creds` for a credentials file, or `-nats-user` and `-nats-password`.
 
+A NATS server that requires TLS and verifies its clients (`tls { verify: true }`, usually on port 4222) needs a client certificate from the broker: `-nats-tls-cert` and `-nats-tls-key` name the PEM files, and `-nats-tls-ca` names the CA file that signs the server's certificate when the system roots do not. Give the URL a `tls://` scheme, or leave it as `nats://` and the broker upgrades when the server asks. The files are read at start-up, and the command refuses to start when one is missing, malformed, or a key that does not match its certificate. They are not reloaded on SIGHUP: restart the broker after rotating them.
+
 This user definition for `nats-server` was tested with v1.3.0, with the default prefixes, persistent sessions, retained messages, a shared subscription and a Will, and caused no permission violation:
 
 ```

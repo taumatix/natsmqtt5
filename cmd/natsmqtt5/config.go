@@ -2,6 +2,7 @@ package main
 
 import (
 	"crypto/tls"
+	"crypto/x509"
 	"errors"
 	"flag"
 	"fmt"
@@ -13,6 +14,7 @@ import (
 	"github.com/taumatix/natsmqtt5/internal/domains/broker"
 	"io"
 	"log/slog"
+	"os"
 	"strings"
 	"time"
 )
@@ -56,6 +58,9 @@ func parseConfig(args []string, getenv func(string) string, stderr io.Writer) (*
 		creds           = fs.String("creds", "", "path to a NATS credentials file")
 		natsUser        = fs.String("nats-user", "", "NATS username")
 		natsPass        = fs.String("nats-password", "", "NATS password")
+		natsTLSCert     = fs.String("nats-tls-cert", "", "path to the PEM client certificate to present to the NATS server (needs -nats-tls-key); for a server that verifies clients")
+		natsTLSKey      = fs.String("nats-tls-key", "", "path to the PEM private key of -nats-tls-cert")
+		natsTLSCA       = fs.String("nats-tls-ca", "", "path to a PEM file of CA certificates that sign the NATS server's certificate, instead of the system roots")
 		noRetained      = fs.Bool("no-retained", false, "disable retained messages, so JetStream is not required")
 		persistSess     = fs.Bool("persistent-sessions", false, "keep session state in JetStream, so it survives a restart and moves between brokers")
 		durableWills    = fs.Bool("durable-wills", true, "keep Will Messages in JetStream so the Will of a killed broker is published by a surviving one; on whenever JetStream is in use, give =false to keep Wills in memory")
@@ -231,6 +236,26 @@ func parseConfig(args []string, getenv func(string) string, stderr io.Writer) (*
 	}
 	if *natsUser != "" {
 		natsOpts = append(natsOpts, nats.UserInfo(*natsUser, *natsPass))
+	}
+	// Checked here so a wrong path fails the start with the flag's name, and not as a connect error.
+	if (*natsTLSCert == "") != (*natsTLSKey == "") {
+		return nil, errors.New("-nats-tls-cert and -nats-tls-key go together")
+	}
+	if *natsTLSCert != "" {
+		if _, err := tls.LoadX509KeyPair(*natsTLSCert, *natsTLSKey); err != nil {
+			return nil, fmt.Errorf("-nats-tls-cert and -nats-tls-key: %w", err)
+		}
+		natsOpts = append(natsOpts, nats.ClientCert(*natsTLSCert, *natsTLSKey))
+	}
+	if *natsTLSCA != "" {
+		pemBytes, err := os.ReadFile(*natsTLSCA)
+		if err != nil {
+			return nil, fmt.Errorf("-nats-tls-ca: %w", err)
+		}
+		if !x509.NewCertPool().AppendCertsFromPEM(pemBytes) {
+			return nil, fmt.Errorf("-nats-tls-ca: no PEM certificate in %s", *natsTLSCA)
+		}
+		natsOpts = append(natsOpts, nats.RootCAs(*natsTLSCA))
 	}
 
 	// A flag given on the command line or in the environment, true or false, pins the option; one

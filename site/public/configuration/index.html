@@ -93,6 +93,16 @@
 <td>NATS password. <code>NATSMQTT5_NATS_PASSWORD</code> keeps it out of the process list.</td>
 </tr>
 <tr>
+<td><code>-nats-tls-cert</code>, <code>-nats-tls-key</code></td>
+<td></td>
+<td>PEM client certificate and key to present to a NATS server that verifies clients. Both or neither.</td>
+</tr>
+<tr>
+<td><code>-nats-tls-ca</code></td>
+<td></td>
+<td>PEM file of CA certificates that sign the NATS server's certificate, instead of the system roots.</td>
+</tr>
+<tr>
 <td><code>-listen</code></td>
 <td><code>:1883</code></td>
 <td>MQTT listener</td>
