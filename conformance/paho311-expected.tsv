@@ -1,0 +1,11 @@
+test	default	reason
+testBasic	PASS
+test_retained_messages	PASS
+test_zero_length_clientid	PASS
+test_offline_message_queueing	PASS
+test_overlapping_subscriptions	PASS
+test_keepalive	PASS
+test_redelivery_on_reconnect	PASS
+test_subscribe_failure	FAIL	unrunnable: expects SUBACK 0x80 for test/nosubscribe, a filter the reference broker is configured to refuse; -auth-rules-file only adds grants and refuses an unauthenticated CONNECT, which the suite sends
+test_dollar_topics	PASS
+test_unsubscribe	PASS

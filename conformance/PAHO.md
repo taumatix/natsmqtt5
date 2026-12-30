@@ -37,6 +37,20 @@ marked `FLAKY`. The broker now closes lingeringly after any final DISCONNECT or 
 (half-close, read and discard for at most one second, then close), the reason code survives, and the
 test is expected to `PASS`.
 
+## The MQTT 3.1.1 suite
+
+`conformance/run-paho311.sh` runs `interoperability/client_test.py` from the same checkout (same pinned commit) in one
+configuration, with `conformance/paho311-expected.tsv` and the same comparer, and the `paho` job runs it after the
+MQTT 5 one. 9 of its 10 tests pass. The one that fails, `test_subscribe_failure`, expects SUBACK `0x80` for
+`test/nosubscribe`, a filter the reference broker is set up to refuse. `-auth-rules-file` can refuse a filter but
+only adds grants, and it needs an authenticated client, which the suite never sends, so the test cannot run
+against this broker. `test_dollar_topics` passes: for a 3.1.1 client a refused publish is acknowledged
+and dropped, which the suite can parse (the MQTT 5 suite cannot parse the PUBACK `0x90`).
+
+The suite hands its whole command line to `unittest`, which rejects `--port`, so it can only reach `localhost:1883`.
+The script starts the broker there and stops if something already listens. Last measured 2026-12-30 against v1.5.0.
+There is no 3.1 (`MQIsdp`) suite: `client_test.py` speaks 3.1.1 only.
+
 ## Reproduce
 
 ```sh

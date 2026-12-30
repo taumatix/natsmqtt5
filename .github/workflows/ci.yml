@@ -182,6 +182,11 @@ jobs:
         env:
           WORK_DIR: ${{ runner.temp }}/paho
 
+      - name: Run the MQTT 3.1.1 suite and compare with conformance/paho311-expected.tsv
+        run: conformance/run-paho311.sh
+        env:
+          WORK_DIR: ${{ runner.temp }}/paho
+
       - name: Suite output
         if: failure()
         run: tail -n 80 "$RUNNER_TEMP"/paho/paho-*.txt "$RUNNER_TEMP"/paho/broker-*.log

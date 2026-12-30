@@ -20,7 +20,7 @@ import sys
 
 
 def suite_tests(path):
-    return re.findall(r"^\s+def (test_\w+)\(self", open(path, encoding="utf-8").read(), re.M)
+    return re.findall(r"^\s+def (test\w+)\(self", open(path, encoding="utf-8").read(), re.M)
 
 
 def results(output_path, tests):
@@ -30,7 +30,7 @@ def results(output_path, tests):
         raise SystemExit(f"{output_path}: the suite did not finish (no 'Ran N tests' line)")
     if int(ran.group(1)) != len(tests):
         raise SystemExit(f"{output_path}: ran {ran.group(1)} tests, the suite defines {len(tests)}")
-    failed = set(re.findall(r"^(?:FAIL|ERROR): (test_\w+) ", text, re.M))
+    failed = set(re.findall(r"^(?:FAIL|ERROR): (test\w+) ", text, re.M))
     unknown = failed - set(tests)
     if unknown:
         raise SystemExit(f"{output_path}: failures named for unknown tests {sorted(unknown)}")
@@ -60,6 +60,8 @@ def main(argv):
 
     rows = [l.rstrip("\n").split("\t") for l in open(expected_path, encoding="utf-8") if l.strip() and not l.startswith("#")]
     header, rows = rows[0], rows[1:]
+    # An editor may strip the tab after an empty reason, so short rows are padded.
+    rows = [r + [""] * (len(header) - len(r)) for r in rows]
     if header[0] != "test" or header[-1] != "reason" or header[1:-1] != configs:
         raise SystemExit(f"{expected_path}: header {header} does not match the configurations {configs}")
     expected = {r[0]: dict(zip(configs, r[1:-1])) for r in rows}

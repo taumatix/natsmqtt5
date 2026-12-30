@@ -376,11 +376,9 @@ twice (QoS 1 allows both).
 ## MQTT 3.1 and 3.1.1 clients: what is left
 
 **Done (2026-12-24):** the broker accepts 3.1.1 and 3.1 on every listener, by default (`-mqtt3`, README, CHANGELOG).
+**Done (2026-12-30):** the Paho MQTT 3.1.1 suite runs in CI (`conformance/run-paho311.sh`, 9 of 10; the tenth cannot run, see `conformance/PAHO.md`), and a test sends 3.1, 3.1.1 and 5 through passwords and client certificates on one port.
 **Left, in the order it limits a deployment:**
 
-- [ ] **Blocked by:** nothing. Run the Eclipse Paho MQTT 3.1.1 interoperability suite (`eclipse/paho.mqtt.testing`,
-  `interoperability/client_test.py`) the way `conformance/run-paho.sh` runs the MQTT 5 one, with an expected-results file, in CI.
-  Only hand-written bytes and `paho.mqtt.golang` have driven the v3 path.
 - [ ] **Blocked by:** nothing. Add a per-statement table for 3.1.1, `conformance/mqtt311-statements.tsv`, like
   `conformance/mqtt5-statements.tsv`: id, section, who it binds, class, verdict and the tests that cite it, for the 141
   statements of Appendix B. The ids are all listed (checked against Appendix B on 2026-12-30); the table is not. Take it
