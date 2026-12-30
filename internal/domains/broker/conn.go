@@ -259,6 +259,9 @@ func (c *conn) serve(ctx context.Context) {
 	}
 	c.logger = c.logger.With("client_id", c.sess.clientID)
 	c.logger.Info("mqtt client connected", "protocol", c.version().String())
+	v := c.version()
+	c.broker.connected[versionSlot(v)].Add(1)
+	defer c.broker.connected[versionSlot(v)].Add(-1)
 
 	c.loopStarted.Store(true)
 	go c.deliverLoop()

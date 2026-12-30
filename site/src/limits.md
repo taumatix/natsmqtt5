@@ -28,7 +28,7 @@ Operations:
 
 - Authentication is off unless you set it, and per-topic authorization needs `-auth-rules-file` ([Security](/security/#authorizing-clients)).
 - v1.3.0 and earlier stop reconnecting to NATS after a long outage, and put JetStream assets back to one replica at every restart. Both are fixed in v1.4.0 ([NATS outages](/operate/#nats-outages), [JetStream storage](/operate/#jetstream-storage)).
-- No metrics endpoint. `-health-listen` serves a health check, nothing more ([Health check](/operate/#health-check)).
+- One metric. `-health-listen` serves a health check and `/metrics` with the number of connected clients per protocol version, and nothing else: no message rates, queue depths or session counts ([Health check](/operate/#health-check)).
 - Certificates, CA, CRLs, the password file and the rules file reload on SIGHUP since v1.5.0; v1.4.0 reads them at start-up only. An open connection is not re-checked against a new CRL.
 - The [fixed limits](/configuration/#fixed-limits). The one-hour cap on session expiry is a flag after v1.3.0.
 

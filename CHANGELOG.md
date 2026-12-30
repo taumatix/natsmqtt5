@@ -13,6 +13,10 @@ honestly be reconstructed now.
 
 ## [Unreleased]
 
+### Added
+
+- **`GET /metrics` on the `-health-listen` address.** One gauge, `natsmqtt5_connected_clients{protocol="3.1"|"3.1.1"|"5.0"}`, in the Prometheus text format: the clients with an open connection on each protocol version. It answers anyone who can reach the listener, like `/healthz`.
+
 ### Fixed
 
 - **A 3.1 CONNECT with the User Name or Password flag set and the field missing connects.** The 3.1 specification (section 3.1) says a server must allow for it and let the connection continue, because the Remaining Length takes precedence over the flags; the broker closed such a connection as malformed. The username is then empty and the password absent, so with `-auth-password-file` the client is refused like any client with no credentials. 3.1.1 has no such allowance and still closes the connection without a CONNACK.

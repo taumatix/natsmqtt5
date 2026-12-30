@@ -2,6 +2,8 @@ package main
 
 import (
 	"errors"
+	"fmt"
+	"io"
 	"log/slog"
 	"net"
 	"net/http"
@@ -25,6 +27,15 @@ func serveHealth(brk *broker.Broker, addr string, logger *slog.Logger) (stop fun
 			return
 		}
 		http.Error(w, "NATS disconnected", http.StatusServiceUnavailable)
+	})
+	mux.HandleFunc("/metrics", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
+		_, _ = io.WriteString(w, "# HELP natsmqtt5_connected_clients MQTT clients with an open connection, by protocol version.\n"+
+			"# TYPE natsmqtt5_connected_clients gauge\n")
+		counts := brk.ConnectedClients()
+		for _, v := range []string{"3.1", "3.1.1", "5.0"} {
+			fmt.Fprintf(w, "natsmqtt5_connected_clients{protocol=%q} %d\n", v, counts[v])
+		}
 	})
 	srv := &http.Server{Handler: mux, ReadHeaderTimeout: 10 * time.Second}
 	go func() {

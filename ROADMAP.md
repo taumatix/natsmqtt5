@@ -388,7 +388,6 @@ twice (QoS 1 allows both).
   one fleets of old devices want is not known.
 - [ ] **Blocked by:** real deployments. Clean Session 0 is bounded by `-max-session-expiry` (an hour by default); a device that is away
   longer loses its session. A separate cap for v3 sessions is an option if that bites.
-- [ ] **Blocked by:** nothing. The connected-client log line names the protocol; there is no metric or health-check count of v3 clients.
 
 # Operations (not conformance)
 

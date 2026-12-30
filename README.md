@@ -346,6 +346,17 @@ While NATS is down the broker still accepts MQTT connections, so a TCP check on 
 is connected to NATS, 503 while it is not. The listener is plain HTTP and answers anyone who can reach
 it. The broker logs a warning when the NATS connection drops and an info line when it comes back.
 
+The same listener serves `GET /metrics` in the Prometheus text format, with one gauge:
+
+```
+natsmqtt5_connected_clients{protocol="3.1"} 0
+natsmqtt5_connected_clients{protocol="3.1.1"} 2
+natsmqtt5_connected_clients{protocol="5.0"} 14
+```
+
+A client is counted from its CONNACK until its connection closes, so a persistent session with no connection is not
+counted. Use it to see whether 3.1 devices still connect before you turn `-mqtt3` off.
+
 ## Offline queue
 
 Core NATS delivers a message to whoever is subscribed when it is published and

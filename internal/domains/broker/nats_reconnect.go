@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"github.com/nats-io/nats.go"
+
+	"github.com/taumatix/natsmqtt5/internal/domains/packet"
 )
 
 // Catching up after the broker's NATS connection comes back
@@ -302,6 +304,28 @@ func (s *session) catchUpFloor(from uint64) uint64 {
 		return max(from, s.maxDeliveredSeq-deliveredSeqWindow)
 	}
 	return from
+}
+
+// versionSlot maps a protocol version to its place in Broker.connected.
+func versionSlot(v packet.Version) int {
+	switch v {
+	case packet.V31:
+		return 0
+	case packet.V311:
+		return 1
+	}
+	return 2
+}
+
+// ConnectedClients counts the clients whose CONNECT was accepted and whose connection is still
+// open, by protocol version ("3.1", "3.1.1", "5.0"). A client counts from its CONNACK until its
+// connection ends, whether or not its session lives on.
+func (b *Broker) ConnectedClients() map[string]int {
+	return map[string]int{
+		packet.V31.String():  int(b.connected[0].Load()),
+		packet.V311.String(): int(b.connected[1].Load()),
+		packet.V5.String():   int(b.connected[2].Load()),
+	}
 }
 
 // NATSConnected reports whether the broker's connection to NATS is up. A health check

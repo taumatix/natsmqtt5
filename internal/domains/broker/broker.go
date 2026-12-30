@@ -30,6 +30,9 @@ type Broker struct {
 	opts  *resolved
 	codec topic.Codec
 
+	// connected counts open, accepted connections per protocol version; see versionSlot.
+	connected [3]atomic.Int64
+
 	nc     *nats.Conn
 	ownsNC bool
 	js     jetstream.JetStream

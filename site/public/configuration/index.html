@@ -115,7 +115,7 @@
 <tr>
 <td><code>-health-listen</code></td>
 <td></td>
-<td>Address for <code>GET /healthz</code>, for example <code>:8084</code>: 200 while connected to NATS, 503 while not. Empty serves none.</td>
+<td>Address for <code>GET /healthz</code> and <code>GET /metrics</code>, for example <code>:8084</code>: <code>/healthz</code> is 200 while connected to NATS, 503 while not; <code>/metrics</code> counts connected clients by protocol. Empty serves none.</td>
 </tr>
 <tr>
 <td><code>-tls-cert</code></td>

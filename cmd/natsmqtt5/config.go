@@ -95,7 +95,7 @@ func parseConfig(args []string, getenv func(string) string, stderr io.Writer) (*
 		wsListen        = fs.String("ws-listen", "", "address to accept MQTT over WebSocket on (for example :8083); empty serves none")
 		wsPath          = fs.String("ws-path", "/mqtt", "URL path the WebSocket handler is mounted at")
 		wsOrigin        = fs.String("ws-origin", "", "comma-separated Origin hosts (path.Match patterns such as app.example.com or *.example.com) a browser page may connect from besides the broker's own host; a client with no Origin header is always accepted. Empty allows no other host")
-		healthListen    = fs.String("health-listen", "", "address to serve /healthz on (for example :8084): 200 while connected to NATS, 503 while not; empty serves none")
+		healthListen    = fs.String("health-listen", "", "address to serve /healthz and /metrics on (for example :8084): /healthz is 200 while connected to NATS, 503 while not, /metrics counts clients by protocol; empty serves none")
 		tlsCert         = fs.String("tls-cert", "", "path to a PEM certificate chain; with -tls-key, the MQTT listener and the -ws-listen one serve TLS (mqtts:// and wss://); re-read on SIGHUP")
 		tlsKey          = fs.String("tls-key", "", "path to the PEM private key for -tls-cert")
 		tlsClientCA     = fs.String("tls-client-ca", "", "path to PEM CA certificates; with -tls-cert, a client may present a certificate signed by one of them, and its Common Name is its identity. A client without a certificate still connects, so it can use -auth-password-file; with neither a certificate nor a password it is refused; re-read on SIGHUP")
