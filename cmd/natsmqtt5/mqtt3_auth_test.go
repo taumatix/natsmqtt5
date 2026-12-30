@@ -175,7 +175,7 @@ func TestTheSamePortAuthenticatesMQTT31And311And5(t *testing.T) {
 	}
 
 	t.Run("paho with a wrong password is refused", func(t *testing.T) {
-		o := mqtt.NewClientOptions().AddBroker("ssl://"+tcpAddr).SetProtocolVersion(4).SetClientID("bob-paho-bad").
+		o := mqtt.NewClientOptions().AddBroker("ssl://" + tcpAddr).SetProtocolVersion(4).SetClientID("bob-paho-bad").
 			SetUsername("bob").SetPassword("nope").SetAutoReconnect(false).SetConnectRetry(false).SetConnectTimeout(5 * time.Second).
 			SetTLSConfig(&tls.Config{RootCAs: serverPool, MinVersion: tls.VersionTLS12})
 		c := mqtt.NewClient(o)
