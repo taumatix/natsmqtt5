@@ -296,6 +296,12 @@ level is refused with return code 1. Before v1.5.0 every such CONNECT was answer
 `-mqtt3=false` brings that back ([MIGRATION.md](MIGRATION.md)). A WebSocket client may offer the
 subprotocol `mqtt` or, for 3.1, `mqttv3.1`.
 
+Passwords and client certificates apply to all three versions on the same port. A v3 client sends its User
+Name and Password in CONNECT and presents its certificate in the TLS handshake, as a v5 client does, and the
+refusals come back as the v3 return codes: 4 for a wrong password, 5 for no credentials, 2 for a Client
+Identifier that belongs to another principal. `cmd/natsmqtt5/mqtt3_auth_test.go` runs 3.1, 3.1.1 and 5, and
+Paho for Go over TCP and WebSocket, through the same cases.
+
 What a v3 connection gets, because the protocol has no field for the rest:
 
 - **Messages cross versions.** A v5 publisher's User Properties, Content Type, Response Topic,
