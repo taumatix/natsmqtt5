@@ -726,3 +726,15 @@ It has now failed three times in nine days, each time the same test with `CONNAC
 and each time green on a re-run of the failed job: 2026-12-16 on the CI of #292 (a change to `UPSTREAM.md` only), 2026-12-21 as above, and
 2026-12-24 on `057b084` (run `51482251068`, 26.64 s test time). I have not counted the CI runs in that window, so the rate is not known;
 that is the measurement this entry asks for.
+
+## A conformance test that can see its own publish first (2026-12-31)
+
+**Blocked by:** nothing. `TestConformance_MQTT_4_9_0_3_PacketsAreStillProcessedWhileTheQuotaIsZero` (`conformance_part3_test.go`) failed once on
+`test (stable, macos-latest)` in run `53036431936` (PR #319, a change that does not touch the code it exercises): it expected `m2` and got `own`.
+The client subscribes to `zq/#`, then publishes `own` on `zq/elsewhere`, which its own subscription matches. `m2` was queued for it first, but the
+two arrive by different paths, so on a loaded machine `own` can be delivered before `m2` is released by the PUBACK. The job took 993 s of the
+20 minute limit. It passed on the re-run of the failed job, on the other three jobs of that run, and 30 times in a row on a quiet laptop.
+
+- [ ] Publish the test's own PUBLISH on a topic outside `zq/#` (the subscription can be `zq/x`), or have the test read until `m2` and fail only if it
+  never comes, so the assertion is about the quota and not about delivery order between two paths. This is a reading of one failure; the order
+  of delivery was not logged.
