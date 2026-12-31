@@ -454,6 +454,20 @@ What is not covered: a pass over the full conformance run with no prefix (the Pa
 conformance tests run with the default), what happens to streams left over from a prefixed run (MIGRATION.md says
 to delete them), and the 2 s ping to a dead broker with `-queue-plain-publishes` on.
 
+**Done (2026-12-31), from a user moving off nats-server's MQTT support:** `-allow-dollar-topics` admits named `$` levels
+with no prefix (`allow_dollar_topics_test.go`), `$share/g/sensors/#` is pinned as accepted, and a test runs nats-server's
+MQTT listener and natsmqtt5 on one account (`nats_server_mqtt_coexist_test.go`): different streams, no shared sessions
+or retained messages. **Left:**
+
+- [ ] Carry retained messages over: a `-import-nats-server-retained` pass (or a small command) that reads
+  `$MQTT_rmsgs` and stores each message in `MQTT5_retained`. **Blocked by:** nothing, but the stream's record format
+  must be read from nats-server's `server/mqtt.go` (v2.15.3 stores them under `$MQTT.rmsgs.<subject>`) and pinned in
+  `UPSTREAM.md`. Until then the docs tell users to publish them again with the retain flag, which is untested.
+- [ ] The coexistence test runs with the defaults of both servers, one broker and no cluster. Not covered: nats-server's
+  QoS 1 and 2 queued messages (`$MQTT_msgs`) for a client that later connects to natsmqtt5, and a user with a
+  `$`-level permission set in NATS for MQTT.
+- [ ] Conformance run with `-allow-dollar-topics` set (the Paho suite uses the defaults).
+
 ## The v1.3.0 defaults: a mixed fleet, a cost and a slower failure
 
 `SharedQoS2` and `QueuePlainPublishes` became the default without a major version (CHANGELOG 1.3.0,

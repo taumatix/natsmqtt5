@@ -37,7 +37,12 @@ environment (an empty `NATSMQTT5_SUBJECT_PREFIX` counts as unset, like every emp
 broker rejects a Topic Name or Filter whose first level starts with `$`, or is `_INBOX` or `_NATSMQTT5`, and
 never delivers a NATS message on such a subject to an MQTT client (a `#` subscription is NATS's `>`, which
 matches other clients' replies). A client of nats-server's MQTT that used `$`-topics for application data
-has to rename them. With `-queue-plain-publishes` on (the default), a ping to a dead broker takes the 2 s
+has to rename them, or list the levels with `-allow-dollar-topics '$app,$data'` (`NATSMQTT5_ALLOW_DOLLAR_TOPICS`), which
+needs no prefix and gives those first levels the subjects nats-server gives them (`$app/x` is `$app.x`). A listed level
+skips `-restrict-dollar-topics`, and `#` and `+` subscriptions still do not match it. `$JS`, `$KV`, `$SYS`, `$MQTT`,
+`$G`, `$NRG`, `$GR`, `$GW`, `$LDS`, `$SRV`, `$OBJ`, `$retained`, `$queue` and `$ingest` cannot be listed, and `_INBOX` and
+`_NATSMQTT5` stay refused. A `$share/<group>/<filter>` subscription is checked on its filter only, so
+`$share/g/sensors/#` is accepted. With `-queue-plain-publishes` on (the default), a ping to a dead broker takes the 2 s
 `PingTimeout` to fail instead of failing at once, because the queue group on `>` matches the ping subject.
 
 # MQTT 3.1 and 3.1.1 clients are accepted by default

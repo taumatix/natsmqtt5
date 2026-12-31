@@ -15,6 +15,7 @@ honestly be reconstructed now.
 
 ### Added
 
+- **`-allow-dollar-topics '$app,$data'` (`NATSMQTT5_ALLOW_DOLLAR_TOPICS`): `$` topics with no subject prefix.** nats-server's MQTT support carries `$app/x` as the subject `$app.x`; with `-no-subject-prefix` natsmqtt5 refused every first level starting with `$`. The levels you list are accepted for publishes, Wills, subscriptions, retained and queued messages, and plain NATS publishes with an `Mqtt5-Qos` header. They skip `-restrict-dollar-topics`, and `#` and `+` subscriptions still do not match them. `$JS`, `$KV`, `$SYS`, `$MQTT`, `$retained`, `$queue`, `$ingest` and the other levels NATS or the broker use cannot be listed; the command refuses to start if one is, or if the flag is set with a subject prefix. `$share/g/sensors/#` was already accepted with no prefix, and a test now says so. A new page section, "Moving from nats-server's MQTT support", says what is and is not shared between the two: retained messages, sessions and queued messages are kept in different streams and do not carry over.
 - **`ghcr.io/taumatix/natsmqtt5:main`, built from the tip of `main`.** Every merge replaces it, and `:sha-<short>` keeps the commit it came from; `-version` reports `main-<commit sha>`. `:latest` and the version tags still move only with a release.
 
 ### Warning: the default subject prefix becomes empty in v1.10

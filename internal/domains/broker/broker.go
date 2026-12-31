@@ -154,7 +154,7 @@ func NewWithContext(ctx context.Context, opts Options) (*Broker, error) {
 
 	b := &Broker{
 		opts:     r,
-		codec:    topic.Codec{Escape: r.EscapeNATSWildcards, Bare: r.SubjectPrefix == ""},
+		codec:    topic.Codec{Escape: r.EscapeNATSWildcards, Bare: r.SubjectPrefix == "", Allow: r.AllowDollarTopics},
 		logger:   r.logger,
 		sessions: make(map[string]*session),
 		conns:    make(map[*conn]struct{}),

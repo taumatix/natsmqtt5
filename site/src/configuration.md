@@ -36,6 +36,7 @@ In the container image, pass flags after the image name or set variables with `-
 | `-max-qos` | `2` | Highest QoS accepted: 0, 1 or 2 |
 | `-server-keep-alive` | `0` | Seconds to impose as the Keep Alive. 0 leaves it to the client. |
 | `-restrict-dollar-topics` | `true` | Refuse topics starting with `$`, except `$share/` subscriptions |
+| `-allow-dollar-topics` | none | With `-no-subject-prefix`, comma-separated first levels starting with `$` (`$app,$data`) to accept instead of refusing. See [moving from nats-server](/nats/#moving-from-nats-servers-mqtt-support). |
 | `-escape-nats-wildcards` | `false` | Accept topics containing `*`, `>`, spaces and other whitespace. See [topic names](/nats/#topic-names). |
 | `-outbound-topic-aliases` | `true` | Send Topic Aliases to clients that offer a Topic Alias Maximum |
 | `-mqtt3` | `true` | Accept MQTT 3.1 and 3.1.1 clients on the same listeners. With `false`, they get CONNACK `0x84`. |

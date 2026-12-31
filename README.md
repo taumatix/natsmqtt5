@@ -569,7 +569,11 @@ The `mqtt` subject prefix is configurable with `-subject-prefix` (`NATSMQTT5_SUB
 should share traffic must agree on it, and brokers that must not share traffic
 must differ. `-subject-prefix ""` (or `-no-subject-prefix`, `NATSMQTT5_NO_SUBJECT_PREFIX=true`) uses no prefix:
 topic `a/b` is the subject `a.b`, as in nats-server's own MQTT support, and topics starting with `$`, `_INBOX` or
-`_NATSMQTT5` are refused.
+`_NATSMQTT5` are refused. nats-server's MQTT support carries `$app/x` as the subject `$app.x`; to let your own `$` levels
+through, name them with `-allow-dollar-topics '$app,$data'` (`NATSMQTT5_ALLOW_DOLLAR_TOPICS`). They then skip
+`-restrict-dollar-topics` and still stay out of `#` and `+` subscriptions. `$JS`, `$KV`, `$SYS`, `$MQTT`, `$retained`,
+`$queue`, `$ingest` and the other levels NATS or the broker use cannot be listed. `$share/g/sensors/#` needs nothing:
+only the filter inside it is checked.
 
 > **The default prefix becomes empty in v1.10.** Until then `mqtt` stays the default, and the broker logs a
 > warning at every start that uses it. Set `-subject-prefix mqtt` to keep it. See [MIGRATION.md](MIGRATION.md).

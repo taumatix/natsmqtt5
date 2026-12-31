@@ -65,7 +65,7 @@ func (c *conn) handlePublish(ctx context.Context, p *packet.Publish) error {
 	if err := c.broker.codec.ValidateName(topicName); err != nil {
 		return c.rejectPublish(p, packet.TopicNameInvalid, err.Error())
 	}
-	if c.broker.opts.RestrictDollarTopics && dollarName(topicName) {
+	if c.broker.restrictsName(topicName) {
 		// MQTT-5.0 §4.7.2 (dollar.go).
 		return c.rejectPublish(p, packet.TopicNameInvalid, "clients may not publish to topics starting with $")
 	}

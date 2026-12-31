@@ -101,10 +101,11 @@ func (b *Broker) publishThrough(m *nats.Msg, subjectSuffix string) (*nats.Msg, e
 	if err := b.codec.ValidateName(name); err != nil {
 		return nil, err
 	}
-	if dollarName(name) {
+	if dollarName(name) && !b.codec.AllowsDollar(name) {
 		// Refused whatever RestrictDollarTopics says: $queue and $retained are the
 		// broker's own subjects, and NATS permissions on the ingest subject must not
-		// become a way to write them.
+		// become a way to write them. A level listed in AllowDollarTopics is the
+		// operator's own, and can never be one of those.
 		return nil, errors.New("topics starting with $ are refused on the ingest subject")
 	}
 	qos, retain, origin, props := natsmsg.Decode(m)

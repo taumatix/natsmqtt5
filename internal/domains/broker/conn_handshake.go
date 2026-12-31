@@ -572,7 +572,7 @@ func (c *conn) dropQueued(surviving []string) {
 // per-filter Reason Code to carry the refusal. The client is free to subscribe
 // again, and will get an honest 0x87 in the SUBACK when it does.
 func (c *conn) mayResume(ctx context.Context, filter string, qos packet.QoS) resumeVerdict {
-	if c.broker.opts.RestrictDollarTopics && dollarFilter(filter) {
+	if c.broker.restrictsFilter(filter) {
 		// A filter stored before the option was turned on (dollar.go).
 		c.logger.Warn("dropping a stored subscription to a $ topic",
 			"client_id", c.sess.clientID, "filter", filter)
@@ -683,7 +683,7 @@ func (c *conn) checkWill(cp *packet.Connect) error {
 		c.refuse(packet.TopicNameInvalid, err.Error())
 		return fmt.Errorf("will topic %q: %w", cp.Will.Topic, err)
 	}
-	if c.broker.opts.RestrictDollarTopics && dollarName(cp.Will.Topic) {
+	if c.broker.restrictsName(cp.Will.Topic) {
 		// The Will is published as an ordinary PUBLISH later, MQTT-5.0 §4.7.2.
 		c.refuse(packet.TopicNameInvalid, "a Will may not target a topic starting with $")
 		return fmt.Errorf("will topic %q starts with $", cp.Will.Topic)
@@ -729,7 +729,7 @@ func (c *conn) authoriseResume(ctx context.Context, clientID, identity, username
 		if _, asked := c.resumeVerdicts[key]; asked {
 			continue
 		}
-		if c.broker.opts.RestrictDollarTopics && dollarFilter(st.Filter) {
+		if c.broker.restrictsFilter(st.Filter) {
 			continue
 		}
 		err := a.Authorize(ctx, &auth.AuthzRequest{

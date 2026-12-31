@@ -58,7 +58,7 @@
   </aside>
   <article class="content">
     <h1>Working from NATS</h1>
-    <nav class="toc" aria-label="On this page"><a href="#how-mqtt-maps-onto-nats">How MQTT maps onto NATS</a><a href="#subscribing-from-nats">Subscribing from NATS</a><a href="#publishing-from-nats">Publishing from NATS</a><a href="#publishing-with-qos-through-a-broker">Publishing with QoS, through a broker</a><a href="#topic-names">Topic names</a></nav>
+    <nav class="toc" aria-label="On this page"><a href="#how-mqtt-maps-onto-nats">How MQTT maps onto NATS</a><a href="#subscribing-from-nats">Subscribing from NATS</a><a href="#publishing-from-nats">Publishing from NATS</a><a href="#publishing-with-qos-through-a-broker">Publishing with QoS, through a broker</a><a href="#topic-names">Topic names</a><a href="#moving-from-nats-servers-mqtt-support">Moving from nats-server's MQTT support</a></nav>
     <h2 id="how-mqtt-maps-onto-nats">How MQTT maps onto NATS</h2>
 <div class="table-wrap"><table>
 <thead>
@@ -98,7 +98,7 @@
 </tr>
 </tbody>
 </table></div>
-<p><code>mqtt</code> is the default <code>-subject-prefix</code>, and the default becomes empty in v1.10 (see <a href="https://github.com/taumatix/natsmqtt5/blob/main/MIGRATION.md">MIGRATION.md</a>). Brokers or applications that must not share traffic need different prefixes. With <code>-subject-prefix &quot;&quot;</code>, topic <code>a/b</code> is the subject <code>a.b</code>, and topics starting with <code>$</code>, <code>_INBOX</code> or <code>_NATSMQTT5</code> are refused.</p>
+<p><code>mqtt</code> is the default <code>-subject-prefix</code>, and the default becomes empty in v1.10 (see <a href="https://github.com/taumatix/natsmqtt5/blob/main/MIGRATION.md">MIGRATION.md</a>). Brokers or applications that must not share traffic need different prefixes. With <code>-subject-prefix &quot;&quot;</code>, topic <code>a/b</code> is the subject <code>a.b</code>, and topics starting with <code>$</code>, <code>_INBOX</code> or <code>_NATSMQTT5</code> are refused, unless the <code>$</code> level is one you list with <code>-allow-dollar-topics</code> (see <a href="#moving-from-nats-servers-mqtt-support">below</a>).</p>
 <h2 id="subscribing-from-nats">Subscribing from NATS</h2>
 <pre><code class="language-sh">nats sub 'mqtt.sensors.&gt;'
 </code></pre>
@@ -125,6 +125,15 @@ mqtt topic: invalid: contains ' ' at offset 1, which cannot be carried in a NATS
 </code></pre>
 <p><code>-escape-nats-wildcards</code> accepts them and writes each into the subject as <code>/</code> and a letter. <code>nats-server</code>'s own MQTT listener does not understand that form, so decide before you have data.</p>
 <p>Topics starting with <code>$</code> are refused too, unless <code>-restrict-dollar-topics=false</code>. <code>$retained</code> and <code>$queue</code> are always refused.</p>
+<h2 id="moving-from-nats-servers-mqtt-support">Moving from nats-server's MQTT support</h2>
+<p>With <code>-no-subject-prefix</code>, a topic is the same NATS subject in both brokers, so plain NATS clients and MQTT clients keep meeting on the names they use today. The stored data does not move.</p>
+<p><strong>Retained messages.</strong> nats-server keeps them in the stream <code>$MQTT_rmsgs</code>, natsmqtt5 in <code>MQTT5_retained</code>. Neither reads the other's. To carry them over, publish each one again to natsmqtt5 with the retain flag.</p>
+<p><strong>Sessions and queued messages.</strong> nats-server uses <code>$MQTT_sess</code>, <code>$MQTT_msgs</code> and <code>$MQTT_out</code>; natsmqtt5 uses <code>KV_MQTT5_sessions</code>, <code>MQTT5_queue</code> and its other <code>MQTT5</code> assets (see <a href="/operate/#jetstream-storage">Operate</a>). A client that reconnects with the same Client Identifier gets a new session (Session Present 0). The two can run against one NATS server at the same time: a test runs nats-server v2.15.3's MQTT listener and natsmqtt5 on one account, with the same Client Identifier on both, and each keeps its own session and its own retained messages.</p>
+<p><strong><code>$</code> topics.</strong> nats-server accepts any topic and carries <code>$app/x</code> as the subject <code>$app.x</code>. natsmqtt5 refuses topics that start with <code>$</code> when there is no prefix, because those subjects are NATS's own. List the levels your clients use:</p>
+<pre><code class="language-sh">natsmqtt5 -no-subject-prefix -allow-dollar-topics '$app,$data'
+</code></pre>
+<p><code>NATSMQTT5_ALLOW_DOLLAR_TOPICS</code> does the same. A listed level skips <code>-restrict-dollar-topics</code>, and <code>#</code> and <code>+</code> subscriptions still do not match it, as MQTT 5.0 section 4.7.2 asks. <code>$JS</code>, <code>$KV</code>, <code>$SYS</code>, <code>$MQTT</code>, <code>$G</code>, <code>$NRG</code>, <code>$GR</code>, <code>$GW</code>, <code>$LDS</code>, <code>$SRV</code>, <code>$OBJ</code>, <code>$retained</code>, <code>$queue</code> and <code>$ingest</code> cannot be listed, and <code>_INBOX</code> and <code>_NATSMQTT5</code> stay refused. Allow the same subjects in the NATS permissions of the broker's user.</p>
+<p>A shared subscription such as <code>$share/g/sensors/#</code> is not a <code>$</code> topic: only the filter after the group is checked, so it works with no prefix.</p>
 
     <nav class="pager" aria-label="Pages">
       <span><a href="/security/">&larr; Security</a></span>

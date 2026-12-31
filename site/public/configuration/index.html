@@ -200,6 +200,11 @@
 <td>Refuse topics starting with <code>$</code>, except <code>$share/</code> subscriptions</td>
 </tr>
 <tr>
+<td><code>-allow-dollar-topics</code></td>
+<td>none</td>
+<td>With <code>-no-subject-prefix</code>, comma-separated first levels starting with <code>$</code> (<code>$app,$data</code>) to accept instead of refusing. See <a href="/nats/#moving-from-nats-servers-mqtt-support">moving from nats-server</a>.</td>
+</tr>
+<tr>
 <td><code>-escape-nats-wildcards</code></td>
 <td><code>false</code></td>
 <td>Accept topics containing <code>*</code>, <code>&gt;</code>, spaces and other whitespace. See <a href="/nats/#topic-names">topic names</a>.</td>

@@ -17,6 +17,7 @@ import (
 	"github.com/taumatix/natsmqtt5/internal/domains/queue"
 	"github.com/taumatix/natsmqtt5/internal/domains/retained"
 	"github.com/taumatix/natsmqtt5/internal/domains/sessionstore"
+	"github.com/taumatix/natsmqtt5/internal/domains/topic"
 	"github.com/taumatix/natsmqtt5/internal/domains/willstore"
 )
 
@@ -90,6 +91,15 @@ type Options struct {
 	// "_NATSMQTT5" are then refused, since those are NATS's. Every broker and
 	// plain NATS client sharing the traffic must agree on it.
 	NoSubjectPrefix bool
+	// AllowDollarTopics names first levels starting with "$" ("$app") that a
+	// broker with no subject prefix admits instead of refusing, as
+	// nats-server's MQTT support does for every "$" topic. Each is exempt from
+	// RestrictDollarTopics too. A "#" or "+" subscription still does not match
+	// them (MQTT-5.0 §4.7.2). NATS's own levels ($JS, $KV, $SYS, $MQTT, ...) and
+	// the broker's ($retained, $queue, $ingest) cannot be listed. It needs
+	// NoSubjectPrefix: with a prefix, "$app/x" is the subject "mqtt.$app.x" and
+	// only RestrictDollarTopics applies.
+	AllowDollarTopics []string
 	// SubjectPrefixDefaulted says the operator did not choose SubjectPrefix,
 	// so the default "mqtt" is in use. The broker logs a warning at start,
 	// because the default becomes no prefix in v1.10.
@@ -692,6 +702,15 @@ func (o Options) resolve() (*resolved, error) {
 	if strings.ContainsAny(r.StreamPrefix, " \t\r\n.*>") {
 		return nil, fmt.Errorf("%w: StreamPrefix %q contains a character that is not valid in a JetStream stream name",
 			ErrInvalidOptions, r.StreamPrefix)
+	}
+	for _, l := range r.AllowDollarTopics {
+		if err := topic.ValidateAllowedLevel(l); err != nil {
+			return nil, fmt.Errorf("%w: AllowDollarTopics: %v", ErrInvalidOptions, err)
+		}
+	}
+	if len(r.AllowDollarTopics) > 0 && r.SubjectPrefix != "" {
+		return nil, fmt.Errorf("%w: AllowDollarTopics needs NoSubjectPrefix; with the prefix %q a $ topic is only governed by RestrictDollarTopics",
+			ErrInvalidOptions, r.SubjectPrefix)
 	}
 	if o.OfflineQueue && o.DisableOfflineQueue {
 		return nil, fmt.Errorf("%w: OfflineQueue and DisableOfflineQueue are both set", ErrInvalidOptions)

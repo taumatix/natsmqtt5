@@ -79,6 +79,7 @@ func parseConfig(args []string, getenv func(string) string, stderr io.Writer) (*
 		reconnectCatch  = fs.Bool("reconnect-catch-up", false, "after the broker's NATS connection comes back, send each connected session the QoS 1 and 2 messages published while it was down, from the offline queue")
 		escapeWildcards = fs.Bool("escape-nats-wildcards", false, "accept topics containing *, >, spaces and other whitespace by escaping them in the NATS subject (not readable by nats-server's own MQTT listener; choose before you have data)")
 		restrictDollar  = fs.Bool("restrict-dollar-topics", true, "refuse publishes and subscriptions on topics starting with $ (MQTT 5.0 section 4.7.2), except $share/ subscriptions; give =false to allow them")
+		allowDollar     = fs.String("allow-dollar-topics", "", "comma-separated first levels starting with $ (such as $app,$data) that a broker with no subject prefix admits, as nats-server's MQTT support admits every $ topic; they are exempt from -restrict-dollar-topics, and # and + subscriptions still do not match them. NATS's own levels ($JS, $KV, $SYS, $MQTT, ...) and the broker's ($retained, $queue, $ingest) cannot be listed. Needs -no-subject-prefix")
 		outboundAliases = fs.Bool("outbound-topic-aliases", true, "send Topic Aliases to a client that offers a Topic Alias Maximum; give =false to send none")
 		mqtt3           = fs.Bool("mqtt3", true, "accept MQTT 3.1 and 3.1.1 clients on the same listeners as MQTT 5; on by default since v1.5.0, give =false to answer them with CONNACK 0x84 as before")
 		maxQoS          = fs.Int("max-qos", 2, "highest QoS the broker accepts (0, 1 or 2)")
@@ -267,6 +268,7 @@ func parseConfig(args []string, getenv func(string) string, stderr io.Writer) (*
 	cfg := &config{
 		broker: broker.Options{
 			NoSubjectPrefix:           bare,
+			AllowDollarTopics:         splitList(*allowDollar),
 			SubjectPrefixDefaulted:    !bare && !given["subject-prefix"],
 			NATSURL:                   *natsURL,
 			NATSOptions:               natsOpts,

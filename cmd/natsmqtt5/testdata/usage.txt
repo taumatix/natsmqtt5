@@ -1,4 +1,6 @@
 Usage of natsmqtt5:
+  -allow-dollar-topics string
+    	comma-separated first levels starting with $ (such as $app,$data) that a broker with no subject prefix admits, as nats-server's MQTT support admits every $ topic; they are exempt from -restrict-dollar-topics, and # and + subscriptions still do not match them. NATS's own levels ($JS, $KV, $SYS, $MQTT, ...) and the broker's ($retained, $queue, $ingest) cannot be listed. Needs -no-subject-prefix
   -auth-any-client-id
     	let an authenticated client use any Client Identifier; by default it must be the client's identity or start with the identity and a '-', since a session belongs to its identifier and another client that takes it over gets its subscriptions and queued messages
   -auth-password-file string

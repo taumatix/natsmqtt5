@@ -39,7 +39,8 @@ func (b *Broker) wantsQueueCopy(msg *nats.Msg) bool {
 		return false
 	}
 	suffix, ok := topic.TrimPrefix(b.opts.SubjectPrefix, msg.Subject)
-	return ok && !strings.HasPrefix(suffix, "$") && !b.codec.Hidden(suffix)
+	first, _, _ := strings.Cut(suffix, ".")
+	return ok && (!strings.HasPrefix(suffix, "$") || b.codec.AllowsDollar(first)) && !b.codec.Hidden(suffix)
 }
 
 // heldForQueue reports whether a subscription must leave msg to the broker that

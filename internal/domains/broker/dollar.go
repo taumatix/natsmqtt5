@@ -24,6 +24,18 @@ import (
 // this Client"; 0x87 (Not authorized) says that this client in particular lacks
 // a permission, which is not the case: no client may use the name.
 
+// restrictsName reports whether the restriction refuses a Topic Name for this
+// broker: the restriction is on, and the name is not under a level
+// Options.AllowDollarTopics lists.
+func (b *Broker) restrictsName(name string) bool {
+	return b.opts.RestrictDollarTopics && dollarName(name) && !b.codec.AllowsDollar(name)
+}
+
+// restrictsFilter is restrictsName for a Topic Filter.
+func (b *Broker) restrictsFilter(filter string) bool {
+	return b.opts.RestrictDollarTopics && dollarFilter(filter) && !b.codec.AllowsDollar(filter)
+}
+
 // dollarName reports whether a Topic Name is one a restricted broker refuses.
 func dollarName(name string) bool { return strings.HasPrefix(name, "$") }
 
