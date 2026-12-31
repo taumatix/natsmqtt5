@@ -151,6 +151,7 @@ identity *
 </code></pre>
 <ul>
 <li>If you change <code>-subject-prefix</code>, replace <code>mqtt</code> in the list.</li>
+<li>With no prefix, allow the topics your clients use in place of <code>mqtt.&gt;</code>. The liveness subject is <code>_NATSMQTT5.broker.&gt;</code>, already covered by <code>_NATSMQTT5.&gt;</code>.</li>
 <li>Brokers check that each other are alive on <code>mqtt$broker.&gt;</code>. With <code>-queue-plain-publishes=false</code> they use a subject under <code>mqtt.&gt;</code> instead.</li>
 <li><code>$JS.API.&gt;</code> and <code>$KV.&gt;</code> are wider than the broker's own streams. If the account holds other JetStream data, put the broker in its own account or narrow these to the names in <a href="/operate/#jetstream-storage">JetStream storage</a>.</li>
 </ul>

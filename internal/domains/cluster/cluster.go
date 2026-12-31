@@ -31,6 +31,13 @@ func ReplyEmpty(m *nats.Msg) { _ = m.Respond(nil) }
 // gives into a timeout, slowing every Will adoption and session takeover. Brokers
 // sharing a bucket must agree on the option.
 func LivenessBase(prefix string, moved bool) string {
+	if prefix == "" {
+		// No prefix: nothing lies outside it, so the base moves under _NATSMQTT5, a
+		// first level a bare broker refuses in topics. With -queue-plain-publishes the
+		// queue group on ">" still matches it, so the ping to a dead broker times out
+		// after PingTimeout instead of failing at once.
+		return "_NATSMQTT5.broker."
+	}
 	if moved {
 		return prefix + "$broker."
 	}

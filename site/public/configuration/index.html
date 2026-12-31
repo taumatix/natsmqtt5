@@ -234,7 +234,12 @@
 <tr>
 <td><code>-subject-prefix</code></td>
 <td><code>mqtt</code></td>
-<td>NATS subject prefix for MQTT traffic</td>
+<td>NATS subject prefix for MQTT traffic. Empty means none: topic <code>a/b</code> is the subject <code>a.b</code>. <strong>The default becomes empty in v1.10</strong>; set <code>mqtt</code> to keep it.</td>
+</tr>
+<tr>
+<td><code>-no-subject-prefix</code></td>
+<td><code>false</code></td>
+<td>Same as an empty prefix, for the environment (an empty variable counts as unset)</td>
 </tr>
 <tr>
 <td><code>-stream-prefix</code></td>

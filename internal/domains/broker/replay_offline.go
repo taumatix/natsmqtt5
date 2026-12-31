@@ -102,7 +102,7 @@ func (c *conn) deliverQueuedOwed(id string, msg *nats.Msg, owedOnly bool) error 
 		return nil
 	}
 	subject, ok := topic.TrimPrefix(c.broker.opts.SubjectPrefix, msg.Subject)
-	if !ok {
+	if !ok || c.broker.codec.Hidden(subject) {
 		return nil
 	}
 	name := c.broker.codec.SubjectToName(subject)

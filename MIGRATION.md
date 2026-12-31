@@ -1,3 +1,45 @@
+# The default subject prefix becomes empty in v1.10
+
+natsmqtt5 puts every MQTT topic under a NATS subject prefix, `mqtt` by default: topic `sensors/temp` is
+the subject `mqtt.sensors.temp`. nats-server's own MQTT support has no prefix, so `sensors/temp` is
+`sensors.temp` there. A client that publishes `sensors.temp` on NATS, or an MQTT client moved over from
+nats-server, does not meet natsmqtt5's subscribers unless it adds `mqtt.`.
+
+The goal is that a default natsmqtt5 behaves like nats-server's MQTT, so **the default prefix will be
+empty in v1.10**. Until then nothing changes unless you ask:
+
+| You run | v1.10 |
+|---|---|
+| no `-subject-prefix` (the default `mqtt`) | topics move from `mqtt.<subject>` to `<subject>` |
+| `-subject-prefix mqtt`, or any other value | unchanged |
+| `-subject-prefix ""` or `-no-subject-prefix` | unchanged, and the same as the new default |
+
+Every start with the default logs a warning (`no subject prefix was chosen ...`) until you choose.
+Release notes up to v1.10 repeat the notice.
+
+**To keep today's subjects through v1.10 and after**, set `-subject-prefix mqtt` (`NATSMQTT5_SUBJECT_PREFIX=mqtt`).
+This also silences the warning.
+
+**To switch now**, set `-subject-prefix ""` on the command line, or `NATSMQTT5_NO_SUBJECT_PREFIX=true` in the
+environment (an empty `NATSMQTT5_SUBJECT_PREFIX` counts as unset, like every empty variable, so it cannot say
+"none"). Switching is not a rolling change:
+
+- Brokers sharing traffic must agree, and plain NATS clients must use the new subjects.
+- Retained messages and the offline queue are stored in streams whose subjects contain the prefix
+  (`mqtt.$retained.>`, `mqtt.$queue.>`). The broker rewrites those subjects at start; what the streams already hold keeps
+  its old subjects, and what the broker then does with it has not been tested. Stop every broker, delete
+  `MQTT5_retained` and `MQTT5_queue` (or give the new brokers another `-stream-prefix`), and start them.
+  Retained messages and queued messages are lost; nothing is migrated.
+- NATS permissions: publish and subscribe now need the topics themselves, not `mqtt.>`. The liveness subject
+  is `_NATSMQTT5.broker.<id>.ping` (already in the permission list in the docs for `_NATSMQTT5.>`).
+
+**What a broker with no prefix refuses.** Topics share the root of the subject space with NATS itself, so the
+broker rejects a Topic Name or Filter whose first level starts with `$`, or is `_INBOX` or `_NATSMQTT5`, and
+never delivers a NATS message on such a subject to an MQTT client (a `#` subscription is NATS's `>`, which
+matches other clients' replies). A client of nats-server's MQTT that used `$`-topics for application data
+has to rename them. With `-queue-plain-publishes` on (the default), a ping to a dead broker takes the 2 s
+`PingTimeout` to fail instead of failing at once, because the queue group on `>` matches the ping subject.
+
 # MQTT 3.1 and 3.1.1 clients are accepted by default
 
 Before this change a CONNECT of protocol level 3 or 4 got CONNACK `0x84` and the connection was closed;

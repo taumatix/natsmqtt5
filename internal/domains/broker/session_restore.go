@@ -157,7 +157,7 @@ func (b *Broker) restoreEntry(ctx context.Context, clientID string, st sessionst
 		return nil
 	}
 	subject, ok := topic.TrimPrefix(b.opts.SubjectPrefix, msg.Subject)
-	if !ok {
+	if !ok || b.codec.Hidden(subject) {
 		return nil
 	}
 	_, _, _, props := natsmsg.Decode(msg)

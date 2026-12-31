@@ -13,6 +13,14 @@ honestly be reconstructed now.
 
 ## [Unreleased]
 
+### Warning: the default subject prefix becomes empty in v1.10
+
+Topic `sensors/temp` is the NATS subject `mqtt.sensors.temp` today, and `sensors.temp` in nats-server's own MQTT support. In v1.10 the default prefix will be empty, so that a default natsmqtt5 matches it. Nothing changes before then, and running installations keep `mqtt`. Set `-subject-prefix mqtt` (`NATSMQTT5_SUBJECT_PREFIX=mqtt`) to keep the prefix through v1.10; this also stops the warning the broker now logs at every start while the default is in use. MIGRATION.md has the details. This notice is repeated in every release until v1.10.
+
+### Added
+
+- **No subject prefix: `-subject-prefix ""` or `-no-subject-prefix`.** Topic `a/b` is the subject `a.b`, so plain NATS clients and MQTT clients meet on the same names. An empty `NATSMQTT5_SUBJECT_PREFIX` counts as unset like any empty variable, so the environment says it with `NATSMQTT5_NO_SUBJECT_PREFIX=true`. Without a prefix a Topic Name or Filter whose first level starts with `$`, or is `_INBOX` or `_NATSMQTT5`, is refused, and NATS messages on such subjects are never delivered to MQTT clients. The liveness subject becomes `_NATSMQTT5.broker.<id>.ping`. Retained messages and queued messages stored under a prefix are not carried over (MIGRATION.md).
+
 ## [1.6.0] - 2026-12-31
 
 A client certificate for the NATS connection, a count of connected clients by protocol version on `/metrics`, and one MQTT 3.1 fix. Released ahead of the Monday train so that a NATS server that verifies its clients can be used now. Install: `go install github.com/taumatix/natsmqtt5/cmd/natsmqtt5@v1.6.0`, or run `ghcr.io/taumatix/natsmqtt5:v1.6.0`.

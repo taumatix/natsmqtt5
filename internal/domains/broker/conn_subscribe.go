@@ -434,7 +434,7 @@ func (c *conn) onNATSMessage(sub *subscription, msg *nats.Msg) {
 // deliveryOf is what sub delivers for a NATS message, or nil when it delivers nothing.
 func (c *conn) deliveryOf(sub *subscription, msg *nats.Msg) *delivery {
 	subject, ok := topic.TrimPrefix(c.broker.opts.SubjectPrefix, msg.Subject)
-	if !ok {
+	if !ok || c.broker.codec.Hidden(subject) {
 		return nil
 	}
 	name := c.broker.codec.SubjectToName(subject)

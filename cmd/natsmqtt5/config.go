@@ -51,7 +51,8 @@ func parseConfig(args []string, getenv func(string) string, stderr io.Writer) (*
 	var (
 		natsURL         = fs.String("nats", nats.DefaultURL, "URL of the NATS server to use")
 		listen          = fs.String("listen", broker.DefaultListen, "address to accept MQTT connections on")
-		subjectPrefix   = fs.String("subject-prefix", broker.DefaultSubjectPrefix, "NATS subject prefix for MQTT traffic")
+		subjectPrefix   = fs.String("subject-prefix", broker.DefaultSubjectPrefix, "NATS subject prefix for MQTT traffic; an empty value (-subject-prefix \"\") means none, so topic a/b is the subject a.b, as nats-server's MQTT does. The default \"mqtt\" becomes none in v1.10; set it to keep it")
+		noSubjectPrefix = fs.Bool("no-subject-prefix", false, "use no NATS subject prefix, like -subject-prefix \"\" (which the environment cannot say, as an empty variable counts as unset)")
 		streamPrefix    = fs.String("stream-prefix", broker.DefaultStreamPrefix, "name prefix for the JetStream assets")
 		creds           = fs.String("creds", "", "path to a NATS credentials file")
 		natsUser        = fs.String("nats-user", "", "NATS username")
@@ -256,8 +257,17 @@ func parseConfig(args []string, getenv func(string) string, stderr io.Writer) (*
 		return &v
 	}
 
+	// -subject-prefix "" on the command line means no prefix. In the environment an empty
+	// value counts as unset (see applyEnv), so NATSMQTT5_NO_SUBJECT_PREFIX=true says it there.
+	if *noSubjectPrefix && given["subject-prefix"] && *subjectPrefix != "" {
+		return nil, fmt.Errorf("-no-subject-prefix and -subject-prefix %q contradict each other", *subjectPrefix)
+	}
+	bare := *noSubjectPrefix || (given["subject-prefix"] && *subjectPrefix == "")
+
 	cfg := &config{
 		broker: broker.Options{
+			NoSubjectPrefix:           bare,
+			SubjectPrefixDefaulted:    !bare && !given["subject-prefix"],
 			NATSURL:                   *natsURL,
 			NATSOptions:               natsOpts,
 			Listen:                    *listen,

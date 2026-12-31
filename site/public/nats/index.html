@@ -98,7 +98,7 @@
 </tr>
 </tbody>
 </table></div>
-<p><code>mqtt</code> is the default <code>-subject-prefix</code>. Brokers or applications that must not share traffic need different prefixes.</p>
+<p><code>mqtt</code> is the default <code>-subject-prefix</code>, and the default becomes empty in v1.10 (see <a href="https://github.com/taumatix/natsmqtt5/blob/main/MIGRATION.md">MIGRATION.md</a>). Brokers or applications that must not share traffic need different prefixes. With <code>-subject-prefix &quot;&quot;</code>, topic <code>a/b</code> is the subject <code>a.b</code>, and topics starting with <code>$</code>, <code>_INBOX</code> or <code>_NATSMQTT5</code> are refused.</p>
 <h2 id="subscribing-from-nats">Subscribing from NATS</h2>
 <pre><code class="language-sh">nats sub 'mqtt.sensors.&gt;'
 </code></pre>

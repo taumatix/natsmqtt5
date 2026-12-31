@@ -55,6 +55,8 @@ Usage of natsmqtt5:
     	do not store QoS 1 and 2 messages for disconnected sessions in JetStream; they are held in memory instead, see -away-buffer-messages
   -no-retained
     	disable retained messages, so JetStream is not required
+  -no-subject-prefix
+    	use no NATS subject prefix, like -subject-prefix "" (which the environment cannot say, as an empty variable counts as unset)
   -offline-queue
     	require the offline queue, failing to start without it (it is on by default whenever JetStream is used)
   -offline-queue-max-age duration
@@ -96,7 +98,7 @@ Usage of natsmqtt5:
   -stream-prefix string
     	name prefix for the JetStream assets (default "MQTT5")
   -subject-prefix string
-    	NATS subject prefix for MQTT traffic (default "mqtt")
+    	NATS subject prefix for MQTT traffic; an empty value (-subject-prefix "") means none, so topic a/b is the subject a.b, as nats-server's MQTT does. The default "mqtt" becomes none in v1.10; set it to keep it (default "mqtt")
   -tls-cert string
     	path to a PEM certificate chain; with -tls-key, the MQTT listener and the -ws-listen one serve TLS (mqtts:// and wss://); re-read on SIGHUP
   -tls-client-ca string

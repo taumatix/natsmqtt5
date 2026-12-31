@@ -439,6 +439,21 @@ before it can move to a package. The first candidates are the replay cursor (`re
 `replay_cursor_test.go` already models separately), the in-flight set with its Packet Identifiers and send quota,
 and the outbound topic aliases.
 
+## The default subject prefix becomes empty in v1.10
+
+**Blocked by:** *a release* (v1.10). The goal is that a default natsmqtt5 is 100% compatible with nats-server's
+own MQTT support, which has no prefix. The empty prefix has been selectable since the release after v1.6.0
+(`-subject-prefix ""`, `-no-subject-prefix`); the default stays `mqtt` until v1.10, with a warning in the log at
+every start that uses it, and the same notice in every release's notes until then.
+
+For v1.10: change `DefaultSubjectPrefix` to none, keep `-subject-prefix mqtt` working, and say in that
+release's notes and MIGRATION.md that the default has moved. Until then every release's CHANGELOG entry
+repeats the notice, and the warning stays.
+
+What is not covered: a pass over the full conformance run with no prefix (the Paho MQTT 3.1.1 suite and the
+conformance tests run with the default), what happens to streams left over from a prefixed run (MIGRATION.md says
+to delete them), and the 2 s ping to a dead broker with `-queue-plain-publishes` on.
+
 ## The v1.3.0 defaults: a mixed fleet, a cost and a slower failure
 
 `SharedQoS2` and `QueuePlainPublishes` became the default without a major version (CHANGELOG 1.3.0,

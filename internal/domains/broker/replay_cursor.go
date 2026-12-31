@@ -312,7 +312,7 @@ func (c *conn) owedBy(subs []*subscription, msg *nats.Msg, seq uint64) (matched,
 		return false, false
 	}
 	subject, ok := topic.TrimPrefix(c.broker.opts.SubjectPrefix, msg.Subject)
-	if !ok {
+	if !ok || c.broker.codec.Hidden(subject) {
 		return false, false
 	}
 	name := c.broker.codec.SubjectToName(subject)

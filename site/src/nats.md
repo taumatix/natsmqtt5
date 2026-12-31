@@ -10,7 +10,7 @@
 | Shared subscription `$share/g/f` | QoS 0: a queue group. QoS 1 and 2: a JetStream consumer on the offline queue |
 | MQTT 5 properties | `Mqtt5-*` headers |
 
-`mqtt` is the default `-subject-prefix`. Brokers or applications that must not share traffic need different prefixes.
+`mqtt` is the default `-subject-prefix`, and the default becomes empty in v1.10 (see [MIGRATION.md](https://github.com/taumatix/natsmqtt5/blob/main/MIGRATION.md)). Brokers or applications that must not share traffic need different prefixes. With `-subject-prefix ""`, topic `a/b` is the subject `a.b`, and topics starting with `$`, `_INBOX` or `_NATSMQTT5` are refused.
 
 ## Subscribing from NATS
 

@@ -45,7 +45,8 @@ In the container image, pass flags after the image name or set variables with `-
 
 | Flag | Default | Effect |
 |---|---|---|
-| `-subject-prefix` | `mqtt` | NATS subject prefix for MQTT traffic |
+| `-subject-prefix` | `mqtt` | NATS subject prefix for MQTT traffic. Empty means none: topic `a/b` is the subject `a.b`. **The default becomes empty in v1.10**; set `mqtt` to keep it. |
+| `-no-subject-prefix` | `false` | Same as an empty prefix, for the environment (an empty variable counts as unset) |
 | `-stream-prefix` | `MQTT5` | Name prefix of the JetStream streams and buckets |
 | `-no-retained` | `false` | Turn retained messages off, so the broker can run without JetStream |
 | `-persistent-sessions` | `false` | Keep sessions in JetStream: they survive a restart and move between brokers |

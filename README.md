@@ -567,7 +567,12 @@ live subject without an `Mqtt5-Qos` header of 1 or 2.
 
 The `mqtt` subject prefix is configurable with `-subject-prefix` (`NATSMQTT5_SUBJECT_PREFIX`); brokers that
 should share traffic must agree on it, and brokers that must not share traffic
-must differ.
+must differ. `-subject-prefix ""` (or `-no-subject-prefix`, `NATSMQTT5_NO_SUBJECT_PREFIX=true`) uses no prefix:
+topic `a/b` is the subject `a.b`, as in nats-server's own MQTT support, and topics starting with `$`, `_INBOX` or
+`_NATSMQTT5` are refused.
+
+> **The default prefix becomes empty in v1.10.** Until then `mqtt` stays the default, and the broker logs a
+> warning at every start that uses it. Set `-subject-prefix mqtt` to keep it. See [MIGRATION.md](MIGRATION.md).
 
 A NATS message with no `Mqtt5-*` headers is delivered as a QoS 0 message with
 no properties, which is what makes plain `nats pub` reach MQTT subscribers.

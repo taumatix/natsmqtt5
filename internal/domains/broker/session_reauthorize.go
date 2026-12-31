@@ -163,6 +163,9 @@ type reauthorizeReply struct {
 // onto it, and carries the prefix, so brokers serving different namespaces on
 // one NATS cluster do not sweep each other's Client Identifiers.
 func (b *Broker) reauthorizeSubject() string {
+	if b.opts.SubjectPrefix == "" {
+		return "_NATSMQTT5.reauthorize"
+	}
 	return "_NATSMQTT5.reauthorize." + b.opts.SubjectPrefix
 }
 

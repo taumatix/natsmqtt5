@@ -84,6 +84,16 @@ type Options struct {
 	// DefaultSubjectPrefix. Set it to the same value on every broker that
 	// should share traffic.
 	SubjectPrefix string
+	// NoSubjectPrefix puts MQTT topics at the root of the NATS subject space,
+	// "a/b" being the subject "a.b", as nats-server's own MQTT support does.
+	// It beats SubjectPrefix. Topics starting with "$", "_INBOX" or
+	// "_NATSMQTT5" are then refused, since those are NATS's. Every broker and
+	// plain NATS client sharing the traffic must agree on it.
+	NoSubjectPrefix bool
+	// SubjectPrefixDefaulted says the operator did not choose SubjectPrefix,
+	// so the default "mqtt" is in use. The broker logs a warning at start,
+	// because the default becomes no prefix in v1.10.
+	SubjectPrefixDefaulted bool
 	// StreamPrefix names the JetStream assets the broker creates. Defaults to
 	// DefaultStreamPrefix. Brokers sharing a SubjectPrefix must share this.
 	StreamPrefix string
@@ -585,7 +595,9 @@ func (o Options) resolve() (*resolved, error) {
 	if r.Listen == "" {
 		r.Listen = DefaultListen
 	}
-	if r.SubjectPrefix == "" {
+	if r.NoSubjectPrefix {
+		r.SubjectPrefix = ""
+	} else if r.SubjectPrefix == "" {
 		r.SubjectPrefix = DefaultSubjectPrefix
 	}
 	if r.StreamPrefix == "" {
@@ -753,3 +765,9 @@ func (r *resolved) sessionConfig() sessionstore.Config {
 		QueueMaxAge:         r.OfflineQueueMaxAge,
 	}
 }
+
+// SubjectPrefixDefaultWarning is logged at every start while the subject
+// prefix is the default. The message is repeated in each release's notes until
+// v1.10, which makes the default no prefix.
+const SubjectPrefixDefaultWarning = "no subject prefix was chosen, so MQTT topics are NATS subjects under \"mqtt.\", which an MQTT client of nats-server does not see; " +
+	"from v1.10 the default will be no prefix. Set -subject-prefix mqtt to keep the prefix, or -no-subject-prefix (-subject-prefix \"\") to drop it now (see MIGRATION.md)"

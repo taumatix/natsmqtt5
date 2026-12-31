@@ -119,6 +119,7 @@ authorization {
 ```
 
 - If you change `-subject-prefix`, replace `mqtt` in the list.
+- With no prefix, allow the topics your clients use in place of `mqtt.>`. The liveness subject is `_NATSMQTT5.broker.>`, already covered by `_NATSMQTT5.>`.
 - Brokers check that each other are alive on `mqtt$broker.>`. With `-queue-plain-publishes=false` they use a subject under `mqtt.>` instead.
 - `$JS.API.>` and `$KV.>` are wider than the broker's own streams. If the account holds other JetStream data, put the broker in its own account or narrow these to the names in [JetStream storage](/operate/#jetstream-storage).
 
