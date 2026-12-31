@@ -92,7 +92,7 @@ mosquitto_pub -V 5 -h localhost -p 1883 -t sensors/7/temp -m 21.5
 Every flag has an environment variable twin: upper-case, `-` becomes `_`,
 behind a `NATSMQTT5_` prefix, so `-subject-prefix` is
 `NATSMQTT5_SUBJECT_PREFIX`. An explicit flag beats the environment. Run
-`docker run --rm ghcr.io/taumatix/natsmqtt5:v1.6.0 -h` for the full list.
+`docker run --rm ghcr.io/taumatix/natsmqtt5:v1.6.0 -h` for the full list. `ghcr.io/taumatix/natsmqtt5:main` is built from the tip of `main` on every merge, for trying a change before its release.
 
 [distroless]: https://github.com/GoogleContainerTools/distroless
 

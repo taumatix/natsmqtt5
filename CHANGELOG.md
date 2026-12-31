@@ -13,6 +13,10 @@ honestly be reconstructed now.
 
 ## [Unreleased]
 
+### Added
+
+- **`ghcr.io/taumatix/natsmqtt5:main`, built from the tip of `main`.** Every merge replaces it, and `:sha-<short>` keeps the commit it came from; `-version` reports `main-<commit sha>`. `:latest` and the version tags still move only with a release.
+
 ### Warning: the default subject prefix becomes empty in v1.10
 
 Topic `sensors/temp` is the NATS subject `mqtt.sensors.temp` today, and `sensors.temp` in nats-server's own MQTT support. In v1.10 the default prefix will be empty, so that a default natsmqtt5 matches it. Nothing changes before then, and running installations keep `mqtt`. Set `-subject-prefix mqtt` (`NATSMQTT5_SUBJECT_PREFIX=mqtt`) to keep the prefix through v1.10; this also stops the warning the broker now logs at every start while the default is in use. MIGRATION.md has the details. This notice is repeated in every release until v1.10.
