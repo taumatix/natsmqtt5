@@ -22,7 +22,7 @@ The CONNECT names the version (`MQTT` level 4 for 3.1.1, `MQIsdp` level 3 for 3.
 
 The README has the full list.
 
-## Known gaps in v1.5.0
+## Known gaps in v1.6.0
 
 Operations:
 
@@ -46,4 +46,4 @@ natsmqtt5 follows [semantic versioning](https://semver.org/). The command's flag
 
 ## Built against
 
-v1.5.0 implements MQTT Version 5.0 (OASIS Standard, 7 March 2019), is built with Go 1.26 and the `nats.go` v1.56.0 client, and is tested with an embedded `nats-server` v2.15.3. [UPSTREAM.md](https://github.com/taumatix/natsmqtt5/blob/main/UPSTREAM.md) lists the versions the main branch tracks.
+v1.6.0 implements MQTT Version 5.0 (OASIS Standard, 7 March 2019), is built with Go 1.26 and the `nats.go` v1.56.0 client, and is tested with an embedded `nats-server` v2.15.3. [UPSTREAM.md](https://github.com/taumatix/natsmqtt5/blob/main/UPSTREAM.md) lists the versions the main branch tracks.

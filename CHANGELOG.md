@@ -13,6 +13,10 @@ honestly be reconstructed now.
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-31
+
+A client certificate for the NATS connection, a count of connected clients by protocol version on `/metrics`, and one MQTT 3.1 fix. Released ahead of the Monday train so that a NATS server that verifies its clients can be used now. Install: `go install github.com/taumatix/natsmqtt5/cmd/natsmqtt5@v1.6.0`, or run `ghcr.io/taumatix/natsmqtt5:v1.6.0`.
+
 ### Added
 
 - **`-nats-tls-cert`, `-nats-tls-key` and `-nats-tls-ca` for the connection to NATS.** The broker can present a client certificate to a NATS server that asks for one (`verify`, or `verify_and_map`, which takes the NATS user from the certificate), and check the server's certificate against a private CA. The files are read again at each connect, so a renewed certificate is used from the next reconnect. `NATSMQTT5_NATS_TLS_CERT`, `NATSMQTT5_NATS_TLS_KEY` and `NATSMQTT5_NATS_TLS_CA` set them from the environment. Unset, nothing changes.
@@ -1165,7 +1169,8 @@ mapping `nats-server` uses for its own MQTT support.
 [#13]: https://github.com/taumatix/natsmqtt5/pull/13
 [#19]: https://github.com/taumatix/natsmqtt5/pull/19
 [#24]: https://github.com/taumatix/natsmqtt5/pull/24
-[Unreleased]: https://github.com/taumatix/natsmqtt5/compare/v1.5.0...HEAD
+[Unreleased]: https://github.com/taumatix/natsmqtt5/compare/v1.6.0...HEAD
+[1.6.0]: https://github.com/taumatix/natsmqtt5/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/taumatix/natsmqtt5/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/taumatix/natsmqtt5/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/taumatix/natsmqtt5/compare/v1.2.2...v1.3.0

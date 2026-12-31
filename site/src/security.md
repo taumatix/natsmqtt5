@@ -99,7 +99,7 @@ New in v1.5.0. Both checks run in the handshake of a client that presents a cert
 
 Use `-creds` for a credentials file, or `-nats-user` and `-nats-password`.
 
-For a NATS server that asks for a client certificate (`verify` or `verify_and_map`), use `-nats-tls-cert` and `-nats-tls-key`; `-nats-tls-ca` names the CA of the server's certificate when the system does not trust it. The files are read again each time the broker connects to NATS, so a renewed certificate needs no restart and no SIGHUP. These three flags need the next release.
+For a NATS server that asks for a client certificate (`verify` or `verify_and_map`), use `-nats-tls-cert` and `-nats-tls-key`; `-nats-tls-ca` names the CA of the server's certificate when the system does not trust it. The files are read again each time the broker connects to NATS, so a renewed certificate needs no restart and no SIGHUP. These three flags are new in v1.6.0.
 
 This user definition for `nats-server` was tested with v1.3.0, with the default prefixes, persistent sessions, retained messages, a shared subscription and a Will, and caused no permission violation:
 

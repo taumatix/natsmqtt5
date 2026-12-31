@@ -134,7 +134,7 @@ identity *
 </ul>
 <h2 id="nats-login-and-permissions">NATS login and permissions</h2>
 <p>Use <code>-creds</code> for a credentials file, or <code>-nats-user</code> and <code>-nats-password</code>.</p>
-<p>For a NATS server that asks for a client certificate (<code>verify</code> or <code>verify_and_map</code>), use <code>-nats-tls-cert</code> and <code>-nats-tls-key</code>; <code>-nats-tls-ca</code> names the CA of the server's certificate when the system does not trust it. The files are read again each time the broker connects to NATS, so a renewed certificate needs no restart and no SIGHUP. These three flags need the next release.</p>
+<p>For a NATS server that asks for a client certificate (<code>verify</code> or <code>verify_and_map</code>), use <code>-nats-tls-cert</code> and <code>-nats-tls-key</code>; <code>-nats-tls-ca</code> names the CA of the server's certificate when the system does not trust it. The files are read again each time the broker connects to NATS, so a renewed certificate needs no restart and no SIGHUP. These three flags are new in v1.6.0.</p>
 <p>This user definition for <code>nats-server</code> was tested with v1.3.0, with the default prefixes, persistent sessions, retained messages, a shared subscription and a Will, and caused no permission violation:</p>
 <pre><code>authorization {
   users: [
