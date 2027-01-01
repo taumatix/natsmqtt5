@@ -332,6 +332,50 @@ What a change does to connected clients:
 - Anyone who can publish to `$KV.MQTT5_CLIENTS.>` in NATS can define clients. Allow it to the brokers' user only.
 - With `-storage memory`, definitions are lost when the NATS server restarts.
 
+### Clients as Kubernetes resources
+
+With `-clients-kubernetes` the broker watches `MQTTClient` resources in its namespace and applies each change as it arrives. It needs no JetStream for them, and `-admin-listen` is not required.
+
+```sh
+base=https://raw.githubusercontent.com/taumatix/natsmqtt5/main/deploy/kubernetes
+kubectl apply -f $base/crd.yaml
+kubectl apply -n mqtt -f $base/rbac.yaml
+kubectl apply -n mqtt -f $base/rbac-secrets.yaml   # only for secretRef and hashSecretRef
+```
+
+Run the broker's Pod with `serviceAccountName: natsmqtt5` and `NATSMQTT5_CLIENTS_KUBERNETES=true`. The `main` image has the flag; no release does yet.
+
+```yaml
+apiVersion: v1
+kind: Secret
+metadata:
+  name: sensor-1
+  labels:
+    natsmqtt5.taumatix.dev/client-credential: "true"   # the broker reads no Secret without it
+stringData:
+  password: change-me
+---
+apiVersion: natsmqtt5.taumatix.dev/v1alpha1
+kind: MQTTClient
+metadata:
+  name: sensor-1
+spec:
+  password:
+    secretRef: {name: sensor-1, key: password}
+  publish: ["site/%u/#"]
+  subscribe: ["commands/%u/+"]
+```
+
+- `spec` has the fields of the HTTP API above. `username` overrides `metadata.name` as the identity.
+- `password` is one of `secretRef` (the password), `hashSecretRef` (a bcrypt hash in a Secret) or `hash` (a bcrypt hash in the resource, which needs no access to Secrets).
+- The same rules apply as for the API: turning this on turns authentication on, and a certificate needs a definition.
+- `kubectl get mqttclients` shows whether each is in force, and `.status.conditions` says why not.
+- A missing Secret or an invalid resource turns its client away and keeps its session. Deleting the resource discards the session.
+- Kubernetes resources win over the API on a name or Client Identifier, and the password file wins over both. The API lists resources and refuses to change them.
+- While the API server cannot be reached, the last definitions stay in force. A broker that starts without it does not start.
+- `rbac-secrets.yaml` lets the broker read every Secret in the namespace, since Kubernetes cannot limit `list` by label. Give it a namespace of its own, or use `hash`.
+- Outside a cluster, set `-kube-api-server`, `-kube-token-file`, `-kube-ca-file` and `-kube-namespace`.
+
 ## MQTT over WebSocket
 
 Browsers and many hosted deployments can reach MQTT only through WebSocket. `-ws-listen :8083`
