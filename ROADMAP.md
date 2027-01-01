@@ -428,6 +428,30 @@ rules and removes the subscriptions and Wills they no longer grant without closi
    maximum QoS and retain flag; (e) a reload that removes an identity's rights leaves its connection open and
    its client is not told which filters it lost.
 
+## Old clients that need TLS settings the program does not offer
+
+**Blocked by:** *nothing* for step 1; *a decision* for step 2.
+
+**What breaks today:** the MQTT and WebSocket listeners take TLS 1.2 or later with Go's default cipher suites, and no
+flag changes either. A device that only speaks RSA key exchange, 3DES, TLS 1.0 or TLS 1.1, and cannot be updated,
+fails the handshake. nats-server's built-in MQTT has `cipher_suites`, `allow_insecure_cipher_suites`,
+`curve_preferences` and `min_version` (1.2 or 1.3) in its `tls` block, so a deployment that set them cannot carry them
+over.
+
+The cipher suite is chosen before the broker has read the CONNECT, so the MQTT version cannot select it. It can be
+restricted per client after CONNECT.
+
+1. Listener settings: `-tls-cipher-suites` (names as Go spells them; suites Go lists as insecure need a second opt-in
+   flag), `-tls-min-version` down to 1.0, and `-tls-curves`. A test per setting dials with a client offering only the
+   old suite or version, and another checks that a current client still negotiates what it did before.
+2. Restrict a weak setting to the clients that need it: one listener accepts it, and CONNECT is refused when a client
+   not named for it (by identity, Client Identifier or MQTT version) negotiated it. Where that is written down
+   (`-auth-rules-file` or a file of its own) is the decision. Choosing at the handshake instead has only what the
+   ClientHello carries (SNI, offered versions and suites) and the source address to go on.
+
+Go's `crypto/tls` has no SSLv3, finite-field DHE, CCM or PSK suites, so clients that need one of those are not helped
+by either step. Put a TLS terminator in front for them.
+
 ## Splitting the engine
 
 **Blocked by:** a design.
