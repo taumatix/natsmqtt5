@@ -122,7 +122,9 @@ func (c *conn) handlePublish(ctx context.Context, p *packet.Publish) error {
 	// subscriber that arrives immediately after cannot see the message on the
 	// wire but miss it in the retained set.
 	id := natsmsg.NewID()
-	dedupe := c.broker.opts.DurablePublishDedupe && p.QoS > packet.QoS0
+	// Beside nats-server's MQTT a message is stored for its subscribers first, so a
+	// publish refused after that and sent again must not be stored twice.
+	dedupe := (c.broker.opts.DurablePublishDedupe || c.broker.opts.NATSMQTTCoexist) && p.QoS > packet.QoS0
 	if chosen := c.clientChosenID(p); chosen != "" {
 		id, dedupe = chosen, true
 	} else if dedupe {
@@ -264,7 +266,19 @@ func (c *conn) resolveAlias(p *packet.Publish) (string, error) {
 
 // rejectPublish answers a refused PUBLISH. At QoS 0 there is no acknowledgement
 // to carry the reason, so the message is simply dropped (MQTT-5.0 Table 3-3).
+//
+// MQTT 3 has no Reason Code on PUBACK or PUBREC: acknowledging is accepting. So
+// for a refusal that may not last (NATS or JetStream could not take the message,
+// a policy service did not answer) a v3 connection is closed without one, and the
+// client sends the message again (3.1.1 section 4.4).
 func (c *conn) rejectPublish(p *packet.Publish, code packet.ReasonCode, reason string) error {
+	if c.legacy() && p.QoS > packet.QoS0 &&
+		(code == packet.ImplementationSpecificError || code == packet.UnspecifiedError) {
+		if p.QoS == packet.QoS2 {
+			c.sess.releaseQoS2(p.PacketID) // the resend is to be forwarded
+		}
+		return fmt.Errorf("closing a v3 connection whose publish on %q could not be taken: %s", p.Topic, code)
+	}
 	if !c.requestProblemInfo {
 		// With Request Problem Information 0 the server must not put a Reason
 		// String on a PUBACK or PUBREC [MQTT-3.1.2-29].

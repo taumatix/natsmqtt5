@@ -295,6 +295,7 @@ func (c *conn) bindNATS(sub *subscription) error {
 	cell := new(atomic.Pointer[subscription])
 	cell.Store(sub)
 	sub.cell = cell
+	seen := new(recentCopies)
 	handler := func(msg *nats.Msg) {
 		if g := c.broker.liveGate.Load(); g != nil {
 			(*g)()
@@ -323,6 +324,9 @@ func (c *conn) bindNATS(sub *subscription) error {
 			if seq := natsmsg.QueueSeq(msg); seq != 0 {
 				q.Saw(seq)
 			}
+		}
+		if seen.again(msg) {
+			return
 		}
 		if c.broker.holdsAway() {
 			// No offline queue: a message for a session that is away is held for it, not dropped.

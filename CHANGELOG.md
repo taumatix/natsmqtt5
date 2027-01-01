@@ -13,6 +13,12 @@ honestly be reconstructed now.
 
 ## [Unreleased]
 
+### Fixed
+
+- **An MQTT 3.1 or 3.1.1 client's publish that could not be stored is no longer acknowledged.** These versions have no reason code on PUBACK or PUBREC, so the refusal an MQTT 5 client receives reached them as success, and the message was lost: during a JetStream leader election, for instance. The connection is now closed without an acknowledgement and the client sends the message again. Affects v1.5.0 to v1.7.0.
+- **A QoS 2 subscriber is no longer sent a message twice when NATS hands the broker two copies of it.** A NATS cluster can do that while one of its servers restarts.
+- **`-import-nats-mqtt` asks again when a stream or consumer of nats-server's does not answer**, as on a cluster just after a restart, instead of failing.
+
 ### Added
 
 - **Clients as Kubernetes resources (`-clients-kubernetes`).** An `MQTTClient` custom resource defines a client, with its password inline as a bcrypt hash or taken from a labelled Secret; changes to either apply without a restart, and `.status.conditions` says when one is not in force. `deploy/kubernetes` has the CRD and RBAC. The README, "Clients as Kubernetes resources", has the details.

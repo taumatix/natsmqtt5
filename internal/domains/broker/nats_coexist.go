@@ -68,6 +68,10 @@ func (b *Broker) startCoexist(ctx context.Context) error {
 	if b.opts.SubjectPrefix != "" || b.retain == nil || b.store == nil || q == nil {
 		return errors.New("running beside nats-server's MQTT needs no subject prefix, retained messages, persistent sessions and the offline queue")
 	}
+	if !b.opts.ReconnectCatchUp {
+		b.logger.Warn("running beside nats-server's MQTT without ReconnectCatchUp (-reconnect-catch-up): " +
+			"a NATS server restart can cost a connected client a message")
+	}
 	msgs, err := b.js.Stream(ctx, nmqttMessageStream)
 	if err != nil {
 		return fmt.Errorf("reading %s, which nats-server makes when its first MQTT client connects: %w", nmqttMessageStream, err)
@@ -233,10 +237,12 @@ func (b *Broker) toNATSMQTT(ctx context.Context, subject string, qos packet.QoS,
 	if qos == packet.QoS0 {
 		return nil
 	}
+	id := msg.Header.Get(natsmsg.HeaderMsgID)
 	_, err := b.js.PublishMsg(ctx, &nats.Msg{
 		Subject: nmqttMessageRoot + subject,
-		Header:  nats.Header{nmqttQoSHeader: {level}, natsmsg.HeaderMsgID: {msg.Header.Get(natsmsg.HeaderMsgID)}},
-		Data:    msg.Data,
+		// The JetStream id drops the copy a resend of the same publish would add.
+		Header: nats.Header{nmqttQoSHeader: {level}, natsmsg.HeaderMsgID: {id}, jetstream.MsgIDHeader: {id}},
+		Data:   msg.Data,
 	})
 	return err
 }
