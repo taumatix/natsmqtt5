@@ -2,7 +2,9 @@ package cluster
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
 	"time"
 
 	"github.com/nats-io/nats.go"
@@ -57,17 +59,31 @@ func Answers(ctx context.Context, nc *nats.Conn, base, owner string) bool {
 	return err == nil
 }
 
+// encodedKeyMax is the longest Client Identifier written whole into its key. It is
+// the most a broker of v1.7.0 or before accepted with persistent sessions, so
+// every key one of those wrote keeps its form.
+const encodedKeyMax = 128
+
 // Key encodes a Client Identifier into a key-value key. A Client
 // Identifier is arbitrary UTF-8 and a key must match ^[-/_=.a-zA-Z0-9]+$, so
 // the identifier is base64url encoded: that alphabet is a strict subset of what
 // a key allows, and the encoding is total, which no escaping scheme over so
 // small a legal alphabet would be. The record carries the identifier in clear
 // text so an operator reading the bucket can still see whose session it is.
+//
+// A key is part of a NATS subject, and an identifier may be 65535 bytes, so one
+// over encodedKeyMax is keyed by its SHA-256, marked with "=", which base64url
+// without padding never produces.
 func Key(clientID string) string {
+	if len(clientID) > encodedKeyMax {
+		sum := sha256.Sum256([]byte(clientID))
+		return "=" + hex.EncodeToString(sum[:])
+	}
 	return base64.RawURLEncoding.EncodeToString([]byte(clientID))
 }
 
-// clientIDFromKey reverses Key.
+// ClientIDFromKey reverses Key for an identifier written whole; the key of a
+// longer one is an error.
 func ClientIDFromKey(key string) (string, error) {
 	raw, err := base64.RawURLEncoding.DecodeString(key)
 	if err != nil {

@@ -822,9 +822,9 @@ What it costs and what it does not cover:
 
 - One JetStream write per CONNECT, SUBSCRIBE, UNSUBSCRIBE and DISCONNECT. None
   of those are the throughput path; PUBLISH is untouched.
-- **The Client Identifier is capped at 128 bytes**,
-  because it becomes part of a NATS subject. A longer one is refused with
-  `0x85 Client Identifier not valid`. Without persistence there is no limit.
+- **A Client Identifier may be as long as MQTT allows, 65535 bytes.** One over 128 bytes is keyed in the
+  bucket by its SHA-256. Brokers of v1.7.0 and earlier refuse it, so let a long-identifier client connect
+  only once every broker sharing the bucket is upgraded.
 - **In-flight QoS 1 and QoS 2 messages are persisted as references.** When a
   connection ends, the record keeps the Packet Identifier, QoS state and
   offline-queue sequence of each message the client has not acknowledged, and the

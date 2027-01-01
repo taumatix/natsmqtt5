@@ -150,12 +150,25 @@ var served = []string{"-persistent-sessions", "-max-session-expiry", "720h"}
 // address and log. It returns once the listener accepts.
 func startNew(t *testing.T, natsURL string, args ...string) (string, *syncBuffer) {
 	t.Helper()
+	addr, _, logs := runNew(t, natsURL, args...)
+	return addr, logs
+}
+
+// startStoppableNew is startNew with a handle that stops the broker, as a restart does.
+func startStoppableNew(t *testing.T, natsURL string, args ...string) (addr string, stop func()) {
+	t.Helper()
+	addr, stop, _ = runNew(t, natsURL, args...)
+	return addr, stop
+}
+
+func runNew(t *testing.T, natsURL string, args ...string) (string, func(), *syncBuffer) {
+	t.Helper()
 	addr, logs := freeAddr(t), &syncBuffer{}
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 	all := append([]string{"-nats", natsURL, "-listen", addr, "-subject-prefix", ""}, args...)
 	go func() { done <- runContext(ctx, all, env(nil), io.Discard, logs) }()
-	t.Cleanup(func() {
+	stop := sync.OnceFunc(func() {
 		cancel()
 		select {
 		case err := <-done:
@@ -164,6 +177,7 @@ func startNew(t *testing.T, natsURL string, args ...string) (string, *syncBuffer
 			t.Error("natsmqtt5 did not stop")
 		}
 	})
+	t.Cleanup(stop)
 	require.Eventually(t, func() bool {
 		c, err := net.DialTimeout("tcp", addr, time.Second)
 		if err != nil {
@@ -172,7 +186,7 @@ func startNew(t *testing.T, natsURL string, args ...string) (string, *syncBuffer
 		_ = c.Close()
 		return true
 	}, 15*time.Second, 20*time.Millisecond, "natsmqtt5 should listen; log:\n%s", logs.String())
-	return addr, logs
+	return addr, stop, logs
 }
 
 // device is an unmodified MQTT 3.1.1 client (Eclipse Paho) that knows one address and

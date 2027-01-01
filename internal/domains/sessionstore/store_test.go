@@ -31,7 +31,7 @@ func TestSessionKeyRoundTripsEveryClientIdentifier(t *testing.T) {
 		"nats>wildcards*here",
 		"café ☕ δοκιμή",
 		"\x00\x01\xff",
-		strings.Repeat("x", MaxPersistentClientIDLen),
+		strings.Repeat("x", 128),
 	} {
 		key := cluster.Key(clientID)
 		assert.True(t, keyLegalForNATS(key), "key %q for client %q is not a legal key-value key", key, clientID)
@@ -40,6 +40,19 @@ func TestSessionKeyRoundTripsEveryClientIdentifier(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, clientID, back)
 	}
+}
+
+// An identifier over 128 bytes is keyed by its hash: short whatever its length, distinct for
+// distinct identifiers, and never the key of one written whole.
+func TestSessionKeyOfALongClientIdentifier(t *testing.T) {
+	long := strings.Repeat("x", 65535)
+	key := cluster.Key(long)
+	assert.True(t, keyLegalForNATS(key), key)
+	assert.Len(t, key, 65)
+	assert.Equal(t, key, cluster.Key(long))
+	assert.NotEqual(t, key, cluster.Key(long[1:]))
+	_, err := cluster.ClientIDFromKey(key)
+	assert.Error(t, err)
 }
 
 // keyLegalForNATS mirrors the key rule nats.go enforces, so a change to the

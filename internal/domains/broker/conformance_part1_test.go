@@ -16,7 +16,6 @@ import (
 	"github.com/taumatix/natsmqtt5/internal/domains/auth"
 	"github.com/taumatix/natsmqtt5/internal/domains/broker"
 	"github.com/taumatix/natsmqtt5/internal/domains/packet"
-	"github.com/taumatix/natsmqtt5/internal/domains/sessionstore"
 )
 
 // Integration tests for the server-bound statements of MQTT 5.0 sections 1.5 to
@@ -716,12 +715,16 @@ func TestClientID_MQTT_3_1_3_5(t *testing.T) {
 // §3.1.3.1: "If the Server rejects the ClientID it MAY respond to the CONNECT
 // packet with a CONNACK using Reason Code 0x85 (Client Identifier not valid) as
 // described in section 4.13 Handling errors, and then it MUST close the Network
-// Connection" [MQTT-3.1.3-8]. With persistent sessions the broker rejects an
-// identifier longer than MaxPersistentClientIDLen.
+// Connection" [MQTT-3.1.3-8]. The broker itself accepts any identifier; an
+// Authenticator that does not is what rejects one.
 func TestClientID_MQTT_3_1_3_8(t *testing.T) {
-	addr := startConformanceBroker(t, persistent)
+	addr := startConformanceBroker(t, func(o *broker.Options) {
+		o.Authenticator = auth.AuthenticatorFunc(func(context.Context, *auth.AuthRequest) (*auth.AuthResult, error) {
+			return nil, &auth.ConnectError{Code: packet.ClientIdentifierNotValid}
+		})
+	})
 	c := dialRaw(t, addr)
-	typ, flags, reason := c.handshake(rawConnectBytes("MQTT", 5, 0x02, rawUTF8(strings.Repeat("x", sessionstore.MaxPersistentClientIDLen+1))))
+	typ, flags, reason := c.handshake(rawConnectBytes("MQTT", 5, 0x02, rawUTF8("not-this-one")))
 	assert.Equal(t, byte(0x20), typ)
 	assert.Zero(t, flags)
 	assert.Equal(t, byte(0x85), reason)

@@ -33,10 +33,6 @@ per-account NATS connections and JetStream assets in one process.
 **Blocked by:** nothing. nats-server keeps NBIRTH and DBIRTH as retained copies under `$sparkplug/certificates/` and
 restamps NDEATH and DDEATH; Sparkplug host applications subscribed there see nothing after the move.
 
-## Client Identifiers over 128 bytes
-
-**Blocked by:** nothing. With persistent sessions a longer identifier is refused. Hash it into the store's key.
-
 ## Auth callout under -auth-nats
 
 **Blocked by:** nothing. Untested, and a callout is not told the MQTT client ID or connection type.

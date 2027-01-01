@@ -345,10 +345,6 @@ func (b *Broker) forwardHeld(ctx context.Context, q *queue.Queue, sessions []*im
 // readSession turns one of nats-server's session records into ours and adds to
 // queued the messages it is still owed.
 func (b *Broker) readSession(ctx context.Context, old nmqttSession, queued map[uint64]nmqttQueued, res *ImportResult) (*importedSession, error) {
-	if len(old.ID) > sessionstore.MaxPersistentClientIDLen {
-		res.skip("session %q: the Client Identifier is over %d bytes", old.ID, sessionstore.MaxPersistentClientIDLen)
-		return nil, nil
-	}
 	_, err := b.store.KV.Get(ctx, cluster.Key(old.ID))
 	if err == nil {
 		res.skip("session %q: natsmqtt5 already has one", old.ID)
