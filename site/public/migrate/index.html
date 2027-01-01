@@ -65,7 +65,8 @@
 <p>Moving the MQTT clients of a <code>nats-server</code> with an <code>mqtt {}</code> block to natsmqtt5, without changing the clients: they keep their address, credentials, Client Identifiers and topics. natsmqtt5 runs against the same NATS server, so NATS applications stay where they are.</p>
 <p>There are two ways. <strong><a href="#move-without-an-outage">Side by side</a></strong> (<code>-nats-mqtt-coexist</code>) runs natsmqtt5 next to <code>nats-server</code>'s listener and moves each client when it reconnects. <strong><a href="#cut-over-in-one-step">Cut over</a></strong> (<code>-import-nats-mqtt</code>) switches the listener off, copies the state once, and is down for that long; it only reads <code>nats-server</code>'s data.</p>
 <p>Both are on <code>main</code> and the <code>:main</code> image, and in the first release after v1.7.0.</p>
-<p>The tests behind this page run <code>nats-server</code> v2.15.3 with its MQTT listener, connect Eclipse Paho for Go (MQTT 3.1.1) to a fixed address, and repoint that address: <a href="https://github.com/taumatix/natsmqtt5/blob/main/cmd/natsmqtt5/migration_test.go">migration_test.go</a> and <a href="https://github.com/taumatix/natsmqtt5/blob/main/cmd/natsmqtt5/migration_config_test.go">migration_config_test.go</a>. A single NATS server only: <strong>clusters, leafnodes, gateways and JetStream domains have not been tried.</strong></p>
+<p>The tests behind this page run <code>nats-server</code> v2.15.3 with its MQTT listener, connect Eclipse Paho for Go (MQTT 3.1.1) to a fixed address, and repoint that address: <a href="https://github.com/taumatix/natsmqtt5/blob/main/cmd/natsmqtt5/migration_test.go">migration_test.go</a> and <a href="https://github.com/taumatix/natsmqtt5/blob/main/cmd/natsmqtt5/migration_config_test.go">migration_config_test.go</a>.</p>
+<p>Both ways are also tested on a three-server cluster with an MQTT listener on every server and two natsmqtt5 brokers (<a href="https://github.com/taumatix/natsmqtt5/blob/main/cmd/natsmqtt5/migration_cluster_test.go">migration_cluster_test.go</a>). <strong>Leafnodes, gateways and JetStream domains have not been tried.</strong></p>
 <h2 id="can-you-move-without-touching-a-client">Can you move without touching a client?</h2>
 <p><strong>Yes</strong>, if the clients authenticate with nothing, with user and password, or with a client certificate, in one NATS account.</p>
 <p><strong>Not today</strong> if any of these is true:</p>
@@ -114,6 +115,7 @@
 -persistent-sessions          # off by default; nats-server's sessions survive restarts
 -max-session-expiry 720h      # the default is 1h; nats-server keeps a session for ever
 -offline-queue-max-age 720h   # the default is 24h; nats-server has no age limit
+-reconnect-catch-up           # off by default; without it a NATS server restart can cost a connected client a message
 </code></pre>
 <p>Then, for what you have:</p>
 <div class="table-wrap"><table>
@@ -227,12 +229,12 @@
 <h2 id="move-without-an-outage">Move without an outage</h2>
 <pre><code class="language-sh">natsmqtt5 -nats nats://your-nats:4222 -subject-prefix &quot;&quot; \
   -persistent-sessions -max-session-expiry 720h -offline-queue-max-age 720h \
-  -nats-mqtt-coexist
+  -reconnect-catch-up -nats-mqtt-coexist
 </code></pre>
 <ol>
 <li>Start it beside <code>nats-server</code>, on its own address. At least one MQTT client must have connected to <code>nats-server</code> before, so that its <code>$MQTT_*</code> streams exist.</li>
 <li>Point the name at it. A client moves when it next connects: its subscriptions, unacknowledged messages and unfinished QoS 2 publishes come with it, and <code>nats-server</code> forgets it.</li>
-<li>A DNS change does not close connections that are open. Close them at your load balancer, restart the devices, wait, or remove the <code>mqtt {}</code> block and restart <code>nats-server</code>. In a cluster a rolling restart keeps clients served, but <strong>clusters are untested</strong>; a single <code>nats-server</code> restart is an outage for NATS, natsmqtt5 included.</li>
+<li>A DNS change does not close connections that are open. Close them at your load balancer, restart the devices, wait, or remove the <code>mqtt {}</code> block and restart <code>nats-server</code>. In a cluster, do that one server at a time, waiting for each to be healthy: clients stay served throughout. Give <code>-nats</code> every server so natsmqtt5 fails over. With a single <code>nats-server</code>, the restart is an outage for NATS, natsmqtt5 included.</li>
 <li>Keep <code>-nats-mqtt-coexist</code> until <code>nats stream info '$MQTT_sess'</code> shows no messages, or you accept that the clients still listed will start with a new session. Then remove the flag and delete the <code>$MQTT_*</code> streams.</li>
 </ol>
 <p>While both run, both sides see each other's messages at their QoS, retained messages set and cleared on either side, and away sessions get what is published on the other. Connecting to natsmqtt5 with a Client Identifier that is still connected to <code>nats-server</code> disconnects that one.</p>
@@ -243,9 +245,9 @@
 <li>A retained message cleared on <code>nats-server</code> while natsmqtt5 is not running stays on natsmqtt5 (from source, no test). Clear it there too.</li>
 <li>QoS 1 and 2 messages from <code>nats-server</code> clients cross one at a time. The rate has not been measured.</li>
 <li>natsmqtt5's NATS user needs publish on <code>$MQTT.&gt;</code>, subscribe on <code>$MQTT.JSA.natsmqtt5.&gt;</code>, and the JetStream API on the <code>$MQTT_*</code> streams.</li>
-<li>Tested with one <code>nats-server</code> and one natsmqtt5.</li>
+<li>On a cluster, pass the same flags to every natsmqtt5 broker, with <code>-replicas 3</code>.</li>
 </ul>
-<p>Under a steady publisher, with the subscriber and then the publisher moving, the tests lose no message at QoS 1 or 2 and repeat none at QoS 2 (<a href="https://github.com/taumatix/natsmqtt5/blob/main/cmd/natsmqtt5/migration_coexist_load_test.go">migration_coexist_load_test.go</a>).</p>
+<p>Under a steady publisher, with the subscriber and then the publisher moving, and on a cluster with the listeners then removed one server at a time, the tests lose no message at QoS 1 or 2 and repeat none at QoS 2 (<a href="https://github.com/taumatix/natsmqtt5/blob/main/cmd/natsmqtt5/migration_coexist_load_test.go">migration_coexist_load_test.go</a>).</p>
 <h2 id="cut-over-in-one-step">Cut over in one step</h2>
 <p>Clients are without a broker from step 1 until step 3 finishes. Plan for the restart plus the import, which reads each queued message one at a time.</p>
 <ol>

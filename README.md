@@ -465,6 +465,8 @@ What a v3 connection gets, because the protocol has no field for the rest:
   packet over the maximum size, QoS above `-max-qos`, a keep-alive timeout, a takeover, shutdown) closes the
   connection with nothing sent first. A PUBLISH the Authorizer refuses is acknowledged normally and
   dropped, which 3.1.1 allows ([MQTT 3.1.1] section 3.3.5); a refused SUBSCRIBE is the SUBACK code `0x80`.
+  A QoS 1 or 2 PUBLISH the broker could not take for a reason that can pass (NATS or JetStream could not store it,
+  a policy service did not answer) is not acknowledged: the connection is closed and the client sends it again.
 - **Keep alive.** The client's interval, closed after one and a half of it. `-server-keep-alive` does not
   apply, since a v3 client cannot be told.
 - **Limits.** A v3 client is not told the Receive Maximum or Maximum Packet Size. Outbound QoS 1 and 2 is

@@ -30,11 +30,10 @@ deployment that authenticates all its clients with one token cannot move.
 
 **Blocked by:** a decision. Operator-mode deployments authenticate MQTT clients with a bearer JWT in the password.
 
-## Clustered nats-server
+## Leafnodes, gateways and JetStream domains
 
-**Blocked by:** nothing. The migration tests run one server. Run both ways of moving against a three-server
-cluster with `-replicas 3` and two natsmqtt5 brokers, and against a leafnode with a JetStream domain (which may
-need a `-js-domain` flag). This is where a restart of nats-server stops being an outage, so it comes before the rest.
+**Blocked by:** nothing. The migration tests cover one server and a three-server cluster. Run both ways of moving
+against a leafnode with a JetStream domain (which may need a `-js-domain` flag) and across a gateway.
 
 ## Close the connections still on nats-server
 

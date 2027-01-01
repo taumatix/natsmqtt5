@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"math"
 	"slices"
 	"strconv"
@@ -100,10 +101,45 @@ func (b *Broker) ImportNATSMQTT(ctx context.Context) (ImportResult, error) {
 	return res, nil
 }
 
+// askAgain makes a read of nats-server's data again while it gets no answer. On a
+// cluster, a stream or consumer whose replicas are electing a leader, as after a
+// restart, stays silent, so each request has its own limit and ctx bounds them all.
+func askAgain[T any](ctx context.Context, logger *slog.Logger, what string, read func(context.Context) (T, error)) (T, error) {
+	for {
+		try, cancel := context.WithTimeout(ctx, 5*time.Second)
+		v, err := read(try)
+		cancel()
+		unanswered := errors.Is(err, context.DeadlineExceeded) || errors.Is(err, nats.ErrTimeout) ||
+			errors.Is(err, nats.ErrNoResponders)
+		if !unanswered || ctx.Err() != nil {
+			return v, err
+		}
+		logger.Warn("no answer from JetStream, asking again", "what", what, "error", err)
+		select {
+		case <-ctx.Done():
+			return v, err
+		case <-time.After(200 * time.Millisecond):
+		}
+	}
+}
+
+// nmqttMessage is the first message of stream at or after seq on a subject matching filter.
+func (b *Broker) nmqttMessage(ctx context.Context, stream jetstream.Stream, seq uint64, filter string) (*jetstream.RawStreamMsg, error) {
+	return askAgain(ctx, b.logger, filter, func(try context.Context) (*jetstream.RawStreamMsg, error) {
+		return stream.GetMsg(try, seq, jetstream.WithGetMsgSubject(filter))
+	})
+}
+
+func (b *Broker) nmqttStream(ctx context.Context, name string) (jetstream.Stream, error) {
+	return askAgain(ctx, b.logger, name, func(try context.Context) (jetstream.Stream, error) {
+		return b.js.Stream(try, name)
+	})
+}
+
 // lastMessages calls fn with each message of a stream that keeps the newest per
 // subject. A missing stream holds nothing.
 func (b *Broker) lastMessages(ctx context.Context, name string, fn func(*jetstream.RawStreamMsg) error) error {
-	stream, err := b.js.Stream(ctx, name)
+	stream, err := b.nmqttStream(ctx, name)
 	if errors.Is(err, jetstream.ErrStreamNotFound) {
 		return nil
 	}
@@ -114,7 +150,7 @@ func (b *Broker) lastMessages(ctx context.Context, name string, fn func(*jetstre
 	// its own. They are walked by sequence: a topic level that is just "*" or ">" is a
 	// literal token in the stored subject, and asking for that subject would match others.
 	for seq := uint64(1); ; seq++ {
-		m, err := stream.GetMsg(ctx, seq, jetstream.WithGetMsgSubject(">"))
+		m, err := b.nmqttMessage(ctx, stream, seq, ">")
 		if errors.Is(err, jetstream.ErrMsgNotFound) {
 			return nil
 		}
@@ -384,23 +420,19 @@ func nmqttFilter(name string) string {
 // readOwed collects the messages one of nats-server's consumers has not had
 // acknowledged: those above its acknowledgement floor.
 func (b *Broker) readOwed(ctx context.Context, cfg *nats.ConsumerConfig, owed map[uint64]bool, queued map[uint64]nmqttQueued) error {
-	legacy, err := b.nc.JetStream()
-	if err != nil {
-		return err
-	}
-	info, err := legacy.ConsumerInfo(nmqttMessageStream, cfg.Durable, nats.Context(ctx))
+	info, err := b.nmqttConsumer(ctx, cfg.Durable)
 	if errors.Is(err, nats.ErrConsumerNotFound) || errors.Is(err, nats.ErrStreamNotFound) {
 		return nil
 	}
 	if err != nil {
 		return fmt.Errorf("reading consumer %s: %w", cfg.Durable, err)
 	}
-	stream, err := b.js.Stream(ctx, nmqttMessageStream)
+	stream, err := b.nmqttStream(ctx, nmqttMessageStream)
 	if err != nil {
 		return err
 	}
 	for seq := info.AckFloor.Stream + 1; ; seq++ {
-		m, err := stream.GetMsg(ctx, seq, jetstream.WithGetMsgSubject(info.Config.FilterSubject))
+		m, err := b.nmqttMessage(ctx, stream, seq, info.Config.FilterSubject)
 		if errors.Is(err, jetstream.ErrMsgNotFound) {
 			return nil
 		}
@@ -426,6 +458,17 @@ func (b *Broker) readOwed(ctx context.Context, cfg *nats.ConsumerConfig, owed ma
 			data:    m.Data,
 		}
 	}
+}
+
+// nmqttConsumer is the state of one of nats-server's consumers.
+func (b *Broker) nmqttConsumer(ctx context.Context, durable string) (*nats.ConsumerInfo, error) {
+	legacy, err := b.nc.JetStream()
+	if err != nil {
+		return nil, err
+	}
+	return askAgain(ctx, b.logger, "consumer "+durable, func(try context.Context) (*nats.ConsumerInfo, error) {
+		return legacy.ConsumerInfo(nmqttMessageStream, durable, nats.Context(try))
+	})
 }
 
 // queueImported stores one message in the offline queue.
