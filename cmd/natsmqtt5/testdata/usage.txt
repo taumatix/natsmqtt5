@@ -27,6 +27,8 @@ Usage of natsmqtt5:
     	accept topics containing *, >, spaces and other whitespace by escaping them in the NATS subject (not readable by nats-server's own MQTT listener; choose before you have data)
   -health-listen string
     	address to serve /healthz and /metrics on (for example :8084): /healthz is 200 while connected to NATS, 503 while not, /metrics counts clients by protocol; empty serves none
+  -import-nats-mqtt
+    	copy the retained messages, persistent sessions and unacknowledged messages that nats-server's own MQTT support stored, then exit without serving; run it once, with that listener off and no natsmqtt5 broker running yet (needs -persistent-sessions and -max-session-expiry; see https://natsmqtt5.taumatix.dev/migrate/)
   -listen string
     	address to accept MQTT connections on (default ":1883")
   -log-level string

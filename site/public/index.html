@@ -26,6 +26,7 @@
     <nav class="nav" aria-label="Primary">
       <a href="/get-started/">Get started</a>
       <a href="/configuration/">Configuration</a>
+      <a href="/migrate/">Migrate from nats-server</a>
       <a href="/operate/">Operate</a>
       <a href="https://taumatix.dev/">taumatix.dev</a>
     </nav>
@@ -93,6 +94,7 @@ mosquitto_sub -V 5 -h localhost -i meter-1 -c -x 600 -q 1 -t 'alerts/#' -v -C 1
     <div class="cards">
       <article class="card"><div class="card-top"><h3><a href="/get-started/">Get started</a></h3></div><p>Start NATS and the broker, send a first message, and see it on the NATS side.</p></article>
       <article class="card"><div class="card-top"><h3><a href="/configuration/">Configuration</a></h3></div><p>Every flag, environment variable, fixed limit and startup error.</p></article>
+      <article class="card"><div class="card-top"><h3><a href="/migrate/">Migrate from nats-server</a></h3></div><p>Move from nats-server&#39;s built-in MQTT without changing clients: steps, what carries over, what does not.</p></article>
       <article class="card"><div class="card-top"><h3><a href="/operate/">Operate</a></h3></div><p>NATS outages, several brokers, durability, WebSocket, JetStream storage and upgrades.</p></article>
       <article class="card"><div class="card-top"><h3><a href="/security/">Security</a></h3></div><p>Passwords and client certificates, TLS, and the NATS permissions it needs.</p></article>
       <article class="card"><div class="card-top"><h3><a href="/nats/">Working from NATS</a></h3></div><p>How topics map to subjects, and how plain NATS clients publish and subscribe.</p></article>

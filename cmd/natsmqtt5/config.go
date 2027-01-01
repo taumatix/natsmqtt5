@@ -40,6 +40,8 @@ type config struct {
 	live *liveFiles
 	// authRules is the parsed -auth-rules-file, nil without one; see reloadAuthRules.
 	authRules *rules.Rules
+	// importNATS makes the command copy nats-server's MQTT state and exit.
+	importNATS bool
 }
 
 // parseConfig resolves the command line against the environment. An explicit
@@ -110,6 +112,8 @@ func parseConfig(args []string, getenv func(string) string, stderr io.Writer) (*
 		logLevel        = fs.String("log-level", "info", "debug, info, warn or error")
 		showVersion     = fs.Bool("version", false, "print the version and exit")
 	)
+
+	importNATS := fs.Bool("import-nats-mqtt", false, "copy the retained messages, persistent sessions and unacknowledged messages that nats-server's own MQTT support stored, then exit without serving; run it once, with that listener off and no natsmqtt5 broker running yet (needs -persistent-sessions and -max-session-expiry; see https://natsmqtt5.taumatix.dev/migrate/)")
 
 	// Revocation of client certificates.
 	tlsClientCRL := fs.String("tls-client-crl", "", "comma-separated paths of PEM or DER CRLs (needs -tls-client-ca); a client certificate listed in one is refused at the handshake, and so is one whose issuer has no CRL here. Each CRL must be signed by a CA in -tls-client-ca. Re-read on SIGHUP")
@@ -199,6 +203,17 @@ func parseConfig(args []string, getenv func(string) string, stderr io.Writer) (*
 	}
 	if *tlsClientOCSPTimeout < 0 {
 		return nil, fmt.Errorf("-tls-client-ocsp-timeout must not be negative, got %s", *tlsClientOCSPTimeout)
+	}
+	if *importNATS {
+		// An imported session expires as a disconnected one does, so the default of an hour
+		// would discard it before a device that sleeps longer came back.
+		if !*persistSess || *maxSessionExp == 0 {
+			return nil, errors.New("-import-nats-mqtt needs -persistent-sessions and -max-session-expiry: " +
+				"nats-server keeps a session for ever, so say how long natsmqtt5 should (the brokers you serve with need the same)")
+		}
+		if *noRetained || *noOffline {
+			return nil, errors.New("-import-nats-mqtt needs retained messages and the offline queue")
+		}
 	}
 	live := &liveFiles{
 		certPath: *tlsCert, keyPath: *tlsKey, clientCAPath: *tlsClientCA,
@@ -325,6 +340,10 @@ func parseConfig(args []string, getenv func(string) string, stderr io.Writer) (*
 		healthListen: *healthListen,
 		tls:          tlsConfig,
 		authRules:    authRules,
+		importNATS:   *importNATS,
+	}
+	if cfg.importNATS {
+		cfg.broker.Listen = "127.0.0.1:0" // the broker binds one; the import serves nobody
 	}
 	// Set only when there is one: a nil *Authenticator stored in the interface field is not a nil
 	// interface, and the broker would call it.

@@ -29,6 +29,9 @@ at the NATS cluster you already run instead of deploying a second message bus.
 [g54]: https://pkg.go.dev/vuln/GO-2026-6354
 [g55]: https://pkg.go.dev/vuln/GO-2026-6355
 
+Already using `nats-server`'s MQTT? [Migrate from nats-server](https://natsmqtt5.taumatix.dev/migrate/)
+keeps your clients' addresses, sessions and retained messages.
+
 ```
 MQTT 5, 3.1.1, 3.1 ──TCP/TLS/WS──▶ natsmqtt5 ──▶ your existing NATS server
                              (a NATS client, not a fork)

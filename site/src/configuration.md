@@ -28,6 +28,7 @@ In the container image, pass flags after the image name or set variables with `-
 | `-tls-client-ocsp-soft-fail` | `false` | Accept a certificate when no definite OCSP answer comes. |
 | `-tls-client-ocsp-timeout` | `5s` | Time allowed for one OCSP request. |
 | `-log-level` | `info` | `debug`, `info`, `warn` or `error`. Logs go to standard error. |
+| `-import-nats-mqtt` | `false` | Copy what `nats-server`'s own MQTT support stored, then exit. Needs `-persistent-sessions` and `-max-session-expiry`. See [Migrate from nats-server](/migrate/). |
 
 ## Protocol behaviour
 

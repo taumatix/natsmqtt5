@@ -26,6 +26,7 @@
     <nav class="nav" aria-label="Primary">
       <a href="/get-started/">Get started</a>
       <a href="/configuration/">Configuration</a>
+      <a href="/migrate/">Migrate from nats-server</a>
       <a href="/operate/">Operate</a>
       <a href="https://taumatix.dev/">taumatix.dev</a>
     </nav>
@@ -49,6 +50,7 @@
         <li><a href="/">Overview</a></li>
         <li><a href="/get-started/">Get started</a></li>
         <li><a href="/configuration/" aria-current="page">Configuration</a></li>
+        <li><a href="/migrate/">Migrate from nats-server</a></li>
         <li><a href="/operate/">Operate</a></li>
         <li><a href="/security/">Security</a></li>
         <li><a href="/nats/">Working from NATS</a></li>
@@ -171,6 +173,11 @@
 <td><code>-log-level</code></td>
 <td><code>info</code></td>
 <td><code>debug</code>, <code>info</code>, <code>warn</code> or <code>error</code>. Logs go to standard error.</td>
+</tr>
+<tr>
+<td><code>-import-nats-mqtt</code></td>
+<td><code>false</code></td>
+<td>Copy what <code>nats-server</code>'s own MQTT support stored, then exit. Needs <code>-persistent-sessions</code> and <code>-max-session-expiry</code>. See <a href="/migrate/">Migrate from nats-server</a>.</td>
 </tr>
 </tbody>
 </table></div>
@@ -494,7 +501,7 @@
 
     <nav class="pager" aria-label="Pages">
       <span><a href="/get-started/">&larr; Get started</a></span>
-      <span><a href="/operate/">Operate &rarr;</a></span>
+      <span><a href="/migrate/">Migrate from nats-server &rarr;</a></span>
     </nav>
   </article>
 </div>
