@@ -47,6 +47,8 @@ type config struct {
 	dynamic *dynamicClients
 	// importNATS makes the command copy nats-server's MQTT state and exit.
 	importNATS bool
+	// authNATS has MQTT clients authenticated by nats-server, nil without -auth-nats.
+	authNATS *natsAuthConfig
 }
 
 // parseConfig resolves the command line against the environment. An explicit
@@ -125,6 +127,8 @@ func parseConfig(args []string, getenv func(string) string, stderr io.Writer) (*
 	adminKey := fs.String("admin-tls-key", "", "path to the PEM private key for -admin-tls-cert")
 	adminClientCA := fs.String("admin-client-ca", "", "path to PEM CA certificates; an API caller presenting a certificate one of them signed needs no token. Not the -tls-client-ca; re-read on SIGHUP")
 	allowUndefined := fs.Bool("auth-allow-undefined-certificates", false, "with -admin-listen or -clients-kubernetes, still accept a -tls-client-ca certificate that no client definition names; by default only a defined certificate client connects")
+
+	authNATS := fs.Bool("auth-nats", false, "have the NATS server authenticate MQTT clients, as its own MQTT support does: user and password, token, JWT in the password, auth callout and no_auth_user, with the user's permissions; only users of the broker's own account, and restricted users need publish on $SYS.REQ.USER.INFO and subscribe on _INBOX.>")
 
 	coexistNATS := fs.Bool("nats-mqtt-coexist", false, "run beside nats-server's own MQTT listener so that clients move one at a time: messages and retained messages cross between the two at their QoS, and a client's session moves here when it first connects (needs -subject-prefix \"\", -persistent-sessions and -max-session-expiry; writes to nats-server's $MQTT streams; see https://natsmqtt5.taumatix.dev/migrate/)")
 
@@ -430,6 +434,16 @@ func parseConfig(args []string, getenv func(string) string, stderr io.Writer) (*
 	}
 	if cfg.importNATS {
 		cfg.broker.Listen = "127.0.0.1:0" // the broker binds one; the import serves nobody
+	}
+	if *authNATS && !cfg.importNATS {
+		if *authPasswords != "" || *authRulesFile != "" || *tlsClientCA != "" || dynamic != nil {
+			return nil, errors.New("-auth-nats asks nats-server who may connect and what they may do; it does not go " +
+				"with -auth-password-file, -auth-rules-file, -tls-client-ca, -admin-listen or -clients-kubernetes")
+		}
+		cfg.authNATS = &natsAuthConfig{brokerOpts: natsOpts}
+		if *natsTLSCA != "" {
+			cfg.authNATS.clientOpts = []nats.Option{nats.RootCAs(*natsTLSCA)}
+		}
 	}
 	// Set only when there is one: a nil *Authenticator stored in the interface field is not a nil
 	// interface, and the broker would call it.

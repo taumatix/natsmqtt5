@@ -464,6 +464,11 @@ func (c *conn) deliveryFor(sub *subscription, name string, msg *nats.Msg) *deliv
 	if sub.opts.NoLocal && origin == c.sess.clientID {
 		return nil
 	}
+	if f, ok := c.broker.opts.Authorizer.(auth.DeliveryFilter); ok {
+		if identity, _ := c.sess.principal(); !f.Delivers(identity, c.sess.clientID, name) {
+			return nil
+		}
+	}
 	// Retain As Published: keep the flag only if the subscription asked for it
 	// [MQTT-3.3.1-12, MQTT-3.3.1-13].
 	if !sub.opts.RetainAsPublished {

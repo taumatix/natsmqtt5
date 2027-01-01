@@ -98,6 +98,12 @@ func runContext(ctx context.Context, args []string, getenv func(string) string, 
 		}
 	}
 	startCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	if cfg.authNATS != nil {
+		if err := useNATSAuth(startCtx, cfg); err != nil {
+			cancel()
+			return err
+		}
+	}
 	brk, err := broker.NewWithContext(startCtx, cfg.broker)
 	cancel()
 	if err != nil {
