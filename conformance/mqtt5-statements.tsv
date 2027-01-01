@@ -102,8 +102,8 @@ MQTT-3.3.2-1	3.3.2.1 Topic Name	CS	TESTED	met		TestPublish_MQTT_3_3_2_1
 MQTT-3.3.2-2	3.3.2.1 Topic Name	CS	TESTED	met		TestPublish_MQTT_3_3_2_2
 MQTT-3.3.2-3	3.3.2.1 Topic Name	S	TESTED	met		TestPublish_MQTT_3_3_2_3
 MQTT-3.3.2-4	3.3.2.3.2 Payload Format Indicator	S	TESTED	met		TestPublish_MQTT_3_3_2_4_15_16_17_18_20 TestPropertiesSurviveTheRoundTrip
-MQTT-3.3.2-5	3.3.2.3.3 Message Expiry Interval`	S	TESTED	met		TestExpiryCatchUpDecrementsAndDeletes TestExpiryLivePathDecrementsAndDeletesWhileWaitingForSendQuota TestExpiryOfflineQueueReplayDecrementsAndDeletes TestExpiryResendCarriesTheRemainingIntervalAndDropsAnExpiredQoS1 TestExpiryRetainedMessagesCountFromStorage (+2 more)
-MQTT-3.3.2-6	3.3.2.3.3 Message Expiry Interval`	S	TESTED	met		TestExpiryCatchUpDecrementsAndDeletes TestExpiryLivePathDecrementsAndDeletesWhileWaitingForSendQuota TestExpiryOfflineQueueReplayDecrementsAndDeletes TestExpiryResendCarriesTheRemainingIntervalAndDropsAnExpiredQoS1 TestExpiryRetainedMessagesCountFromStorage (+2 more)
+MQTT-3.3.2-5	3.3.2.3.3 Message Expiry Interval`	S	TESTED	met		TestExpiryAcrossQueueRetryAndSendQuota TestExpiryCatchUpDecrementsAndDeletes TestExpiryDuringQueueRetry TestExpiryLivePathDecrementsAndDeletesWhileWaitingForSendQuota TestExpiryOfflineQueueReplayDecrementsAndDeletes TestExpiryResendCarriesTheRemainingIntervalAndDropsAnExpiredQoS1 TestExpiryRetainedMessagesCountFromStorage (+2 more)
+MQTT-3.3.2-6	3.3.2.3.3 Message Expiry Interval`	S	TESTED	met		TestExpiryCatchUpDecrementsAndDeletes TestExpiryDuringQueueRetry TestExpiryLivePathDecrementsAndDeletesWhileWaitingForSendQuota TestExpiryOfflineQueueReplayDecrementsAndDeletes TestExpiryResendCarriesTheRemainingIntervalAndDropsAnExpiredQoS1 TestExpiryRetainedMessagesCountFromStorage (+2 more)
 MQTT-3.3.2-7	3.3.2.3.4 Topic Alias	CS	TESTED	met		TestPublish_MQTT_3_3_2_7
 MQTT-3.3.2-8	3.3.2.3.4 Topic Alias	CS	TESTED	met		TestPublish_MQTT_3_3_2_8
 MQTT-3.3.2-9	3.3.2.3.4 Topic Alias	C	TESTED	met		TestPublish_MQTT_3_3_2_9_3_2_2_17_18_ATopicAliasBeyondTheMaximumClosesTheConnection
@@ -218,7 +218,7 @@ MQTT-4.6.0-2	4.6 Message ordering	C	CLIENT-ONLY	n/a		the Server accepts acknowle
 MQTT-4.6.0-3	4.6 Message ordering	C	CLIENT-ONLY	n/a		the Server accepts acknowledgements in any order and the specification gives it no error to raise
 MQTT-4.6.0-4	4.6 Message ordering	C	CLIENT-ONLY	n/a		the Server accepts acknowledgements in any order and the specification gives it no error to raise
 MQTT-4.6.0-5	4.6 Message ordering	S	TESTED	met		TestARecordTooLargeForAValueStillResendsEveryInflightMessage TestArrearsComeBeforeMessagesPublishedSince TestResendsKeepTheOriginalOrder TestUnacknowledgedReturnsTheOrderMessagesWereSentIn TestWithdrawnFilterTakesItsUnacknowledgedMessagesWithIt (+1 more)
-MQTT-4.6.0-6	4.6 Message ordering	S	TESTED	met		TestAClientThatFallsBehindLosesNothing TestCatchingUpWithSeveralPublishersDeliversEachOnce TestResendsKeepTheOriginalOrder
+MQTT-4.6.0-6	4.6 Message ordering	S	TESTED	met		TestAClientThatFallsBehindLosesNothing TestCatchingUpWithSeveralPublishersDeliversEachOnce TestClusterPublishAcrossQueueLeaderElection TestResendsKeepTheOriginalOrder
 MQTT-4.7.0-1	4.7.1 Topic wildcards	CS	TESTED	met		TestConformance_MQTT_4_7_0_1_WildcardsAreRefusedInATopicName
 MQTT-4.7.1-1	4.7.1.2 Multi-level wildcard	CS	TESTED	met		TestConformance_MQTT_4_7_1_1_MultiLevelWildcardPlacement
 MQTT-4.7.1-2	4.7.1.3 Single-level wildcard	CS	TESTED	met		TestConformance_MQTT_4_7_1_2_SingleLevelWildcardPlacement

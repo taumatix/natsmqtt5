@@ -44,8 +44,12 @@ const hdrArrived = "Mqtt5-Arrived"
 // Interval, in nanoseconds since the epoch, set only with Options.PublisherClockExpiry.
 const HeaderPublishedAt = "Mqtt5-Published-At"
 
+// The live interval already accounts for whole seconds spent queueing.
+// Carry the fraction as a duration so the local clock needs no synchronization.
+const hdrQueueRemainder = "Mqtt5-Queue-Remainder-Ns"
+
 // ArrivedAt is when the broker took the message in: the stream timestamp of a
-// copy read back from JetStream, or now for a message arriving live. With
+// copy read back from JetStream, or local arrival less any queue remainder for a live copy. With
 // publisherClock (Options.PublisherClockExpiry) a live message counts from the
 // time the publishing broker stamped on it instead, which is never later than now:
 // a stamp from a clock ahead of this one counts as no wait, so it cannot shorten
@@ -57,6 +61,7 @@ func ArrivedAt(msg *nats.Msg, now time.Time, publisherClock bool) time.Time {
 				return time.Unix(0, ns)
 			}
 		}
+		// A publisher timestamp already includes the remaining fraction.
 		if publisherClock {
 			if v := msg.Header.Get(HeaderPublishedAt); v != "" {
 				if ns, err := strconv.ParseInt(v, 10, 64); err == nil {
@@ -66,14 +71,50 @@ func ArrivedAt(msg *nats.Msg, now time.Time, publisherClock bool) time.Time {
 				}
 			}
 		}
+		if v := msg.Header.Get(hdrQueueRemainder); v != "" {
+			if ns, err := strconv.ParseInt(v, 10, 64); err == nil && ns > 0 && ns < int64(time.Second) {
+				return now.Add(-time.Duration(ns))
+			}
+		}
 	}
 	return now
+}
+
+// HeaderQueueReceived records the start of an opt-in queue write on the stored copy only.
+const HeaderQueueReceived = "Mqtt5-Queue-Received-At"
+
+// ApplyQueueWait prepares the live copy after storage and reports whether
+// it expired. The stored copy retains the original interval and receipt time.
+func ApplyQueueWait(h nats.Header, interval uint32, queuedAt, now time.Time) bool {
+	h.Del(HeaderQueueReceived)
+	left, expired := RemainingExpiry(interval, queuedAt, now)
+	if expired {
+		return true
+	}
+	if left != interval {
+		h.Set(hdrMessageExpiry, strconv.FormatUint(uint64(left), 10))
+	}
+	if remainder := now.Sub(queuedAt) % time.Second; remainder > 0 {
+		h.Set(hdrQueueRemainder, strconv.FormatInt(int64(remainder), 10))
+	}
+	if h.Get(HeaderPublishedAt) != "" {
+		anchor := queuedAt.Add(time.Duration(interval-left) * time.Second)
+		h.Set(HeaderPublishedAt, strconv.FormatInt(anchor.UnixNano(), 10))
+	}
+	return false
 }
 
 // SetArrived records the stream timestamp on a copy read back from JetStream.
 func SetArrived(h nats.Header, at time.Time) nats.Header {
 	if h == nil {
 		h = nats.Header{}
+	}
+	// An election can delay storage. Count this time on replay too, without
+	// extending the lifetime if the publisher clock runs ahead of the stream.
+	if v := h.Get(HeaderQueueReceived); v != "" {
+		if ns, err := strconv.ParseInt(v, 10, 64); err == nil && ns < at.UnixNano() {
+			at = time.Unix(0, ns)
+		}
 	}
 	h.Set(hdrArrived, strconv.FormatInt(at.UnixNano(), 10))
 	return h

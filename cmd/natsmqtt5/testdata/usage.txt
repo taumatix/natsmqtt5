@@ -95,6 +95,8 @@ Usage of natsmqtt5:
     	send Topic Aliases to a client that offers a Topic Alias Maximum; give =false to send none (default true)
   -persistent-sessions
     	keep session state in JetStream, so it survives a restart and moves between brokers
+  -publish-timeout duration
+    	JetStream queue confirmation budget including retries (0: one 5s attempt, max 1m)
   -publisher-clock-expiry
     	count a message's expiry from when the publishing broker received it (trusts synchronised clocks and that only brokers publish on the subjects)
   -queue-plain-publishes

@@ -379,6 +379,11 @@
 <td>Without the queue, disconnect a client that falls 2048 messages behind, with reason <code>0x97</code></td>
 </tr>
 <tr>
+<td><code>-publish-timeout</code></td>
+<td><code>0</code></td>
+<td>Total time to retry transient offline queue writes for QoS 1 and 2. At <code>0</code> the broker makes one 5 s attempt. The maximum is <code>1m</code>. The broker reads no other packets on that connection during retries. Set the client's acknowledgement timeout longer than this budget and allow time for the live publish and flush. The queue stream's duplicate window must cover the budget or a retry can store the same message twice. With retries enabled, the queue wait counts against the Message Expiry Interval. Upgrade all brokers before enabling retries and keep broker and NATS clocks synchronised.</td>
+</tr>
+<tr>
 <td><code>-durable-publish</code></td>
 <td><code>false</code></td>
 <td>Acknowledge QoS 1 and 2 only once the message is stored and routed. See <a href="/operate/#durability">durability</a>.</td>

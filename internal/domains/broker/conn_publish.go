@@ -140,6 +140,7 @@ func (c *conn) handlePublish(ctx context.Context, p *packet.Publish) error {
 	}
 
 	msg := natsmsg.Encode(full, c.sess.clientID, p)
+	var queuedAt time.Time
 	msg.Header.Set(natsmsg.HeaderMsgID, id)
 	if dedupe {
 		// JetStream drops a second publish with the same id inside the stream's duplicate window.
@@ -156,9 +157,26 @@ func (c *conn) handlePublish(ctx context.Context, p *packet.Publish) error {
 		// Queued first, and confirmed; see queue.Queue.keep for why the
 		// order matters. Refusing on failure lets the client try again rather
 		// than have the message reach only the sessions that are connected.
-		kctx, cancel := context.WithTimeout(ctx, queue.KeepTimeout)
-		err := q.Keep(kctx, c.broker.js, subject, msg)
-		cancel()
+		budget := c.broker.opts.PublishTimeout
+		// Reuse one ID even when the write succeeded but its acknowledgement was lost.
+		temporaryID := budget > 0 && !dedupe
+		if temporaryID {
+			msg.Header.Set(jetstream.MsgIDHeader, id)
+		}
+		if budget > 0 && p.Properties != nil && p.Properties.MessageExpiryInterval != nil {
+			queuedAt = time.Now()
+			msg.Header.Set(natsmsg.HeaderQueueReceived, strconv.FormatInt(queuedAt.UnixNano(), 10))
+		}
+		err := keepWithBudget(ctx, budget, func(attempt context.Context) error {
+			write := func() error { return q.Keep(attempt, c.broker.js, subject, msg) }
+			if f := c.broker.queueAttempt.Load(); f != nil {
+				return (*f)(msg, write)
+			}
+			return write()
+		})
+		if temporaryID {
+			msg.Header.Del(jetstream.MsgIDHeader)
+		}
 		if err != nil {
 			c.logger.Warn("queueing a message for disconnected sessions failed", "subject", full, "error", err)
 			return c.rejectPublish(p, packet.ImplementationSpecificError, "the message could not be queued")
@@ -166,6 +184,13 @@ func (c *conn) handlePublish(ctx context.Context, p *packet.Publish) error {
 	}
 	if f := c.broker.publishQueuedGate.Load(); f != nil {
 		(*f)(p.Payload)
+	}
+	// Charge the local wait once. The live copy has its own arrival time,
+	// while the stored copy carries the original receipt time for replay.
+	if !queuedAt.IsZero() {
+		if natsmsg.ApplyQueueWait(msg.Header, *p.Properties.MessageExpiryInterval, queuedAt, time.Now()) {
+			return c.acknowledgePublish(p, dedupe)
+		}
 	}
 	// A publish handed to a connected NATS client is written to the socket at
 	// once. If the connection drops before the server read it, the client has
@@ -204,6 +229,10 @@ func (c *conn) handlePublish(ctx context.Context, p *packet.Publish) error {
 		}
 	}
 
+	return c.acknowledgePublish(p, dedupe)
+}
+
+func (c *conn) acknowledgePublish(p *packet.Publish, dedupe bool) error {
 	if dedupe {
 		c.sess.publishIDs.done(p.PacketID)
 	}
@@ -589,5 +618,34 @@ func willProperties(will *packet.Will) *packet.Properties {
 		ResponseTopic:         src.ResponseTopic,
 		CorrelationData:       src.CorrelationData,
 		User:                  src.User,
+	}
+}
+
+// The connection reader waits here, bounding pending work to one write per client.
+// Only the idempotent queue write is retried, never the live Core publish.
+func keepWithBudget(ctx context.Context, budget time.Duration, keep func(context.Context) error) error {
+	retry := budget > 0
+	if !retry {
+		budget = queue.KeepTimeout
+	}
+	ctx, cancel := context.WithTimeout(ctx, budget)
+	defer cancel()
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	for delay := 100 * time.Millisecond; ; delay = min(delay*2, time.Second) {
+		attempt, stop := context.WithTimeout(ctx, queue.KeepTimeout)
+		err := keep(attempt)
+		stop()
+		if !retry || !(errors.Is(err, context.DeadlineExceeded) || errors.Is(err, nats.ErrTimeout) || errors.Is(err, nats.ErrNoResponders) || errors.Is(err, jetstream.ErrNoStreamResponse) || errors.Is(err, nats.ErrDisconnected)) {
+			return err
+		}
+		select {
+		case <-ctx.Done():
+		case <-time.After(delay):
+		}
+		if cause := ctx.Err(); cause != nil {
+			return fmt.Errorf("%w (last queue write: %w)", cause, err)
+		}
 	}
 }

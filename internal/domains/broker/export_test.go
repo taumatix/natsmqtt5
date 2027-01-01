@@ -553,3 +553,12 @@ func SetOrphanRelease(t interface {
 	sessionstore.OrphanCheckEvery, sessionstore.OrphanSilence = every, silence
 	t.Cleanup(func() { sessionstore.OrphanCheckEvery, sessionstore.OrphanSilence = wasEvery, wasSilence })
 }
+
+// SetQueueAttempt wraps the real queue write to simulate delayed or lost confirmations.
+func SetQueueAttempt(b *Broker, f func(*nats.Msg, func() error) error) {
+	if f == nil {
+		b.queueAttempt.Store(nil)
+		return
+	}
+	b.queueAttempt.Store(&f)
+}

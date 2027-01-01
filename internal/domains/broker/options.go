@@ -551,6 +551,8 @@ type Options struct {
 	// ConnectTimeout bounds the wait for a CONNECT on a new connection.
 	// Defaults to DefaultConnectTimeout.
 	ConnectTimeout time.Duration
+	// PublishTimeout bounds queue writes including retries. Zero preserves one attempt.
+	PublishTimeout time.Duration
 	// MaxSessionExpiry caps a requested Session Expiry Interval. Defaults to
 	// DefaultMaxSessionExpiry.
 	MaxSessionExpiry time.Duration
@@ -721,6 +723,9 @@ func (o Options) resolve() (*resolved, error) {
 		return nil, fmt.Errorf("%w: OfflineQueue and DisableOfflineQueue are both set", ErrInvalidOptions)
 	}
 	r.defaultQueue = !o.OfflineQueue && !o.DisableOfflineQueue && (!o.DisableRetained || o.PersistentSessions)
+	if o.PublishTimeout < 0 || o.PublishTimeout > time.Minute {
+		return nil, fmt.Errorf("%w: PublishTimeout must be between zero and one minute", ErrInvalidOptions)
+	}
 	if o.DurablePublishDedupe && !o.DurablePublish {
 		return nil, fmt.Errorf("%w: DurablePublishDedupe needs DurablePublish", ErrInvalidOptions)
 	}

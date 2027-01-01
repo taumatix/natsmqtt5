@@ -76,6 +76,9 @@ type Broker struct {
 	// subackGate, when set, is called by a SUBSCRIBE after its SUBACK is written and
 	// before the retained messages are sent. A seam for tests.
 	subackGate atomic.Pointer[func()]
+	// Test hook around a queue write, including its confirmation.
+	queueAttempt atomic.Pointer[func(*nats.Msg, func() error) error]
+
 	// publishQueuedGate, when set, is called with a QoS 1 or 2 message's payload after
 	// its queue copy is stored and before its live publish. A seam for tests.
 	publishQueuedGate atomic.Pointer[func(payload []byte)]

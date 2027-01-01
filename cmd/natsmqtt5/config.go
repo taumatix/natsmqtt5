@@ -98,6 +98,7 @@ func parseConfig(args []string, getenv func(string) string, stderr io.Writer) (*
 		maxSessionExp   = fs.Duration("max-session-expiry", 0, "the longest Session Expiry Interval a client can get; a longer request is answered with this in the CONNACK; 0 means 1h")
 		receiveMaximum  = fs.Int("receive-maximum", 0, "how many unacknowledged QoS 1 and 2 publishes one client may have in flight, at most 65535; 0 means 1024")
 		maxPacketSize   = fs.Int("maximum-packet-size", 0, "the largest packet accepted from a client, in bytes, at most 268435455 (the MQTT limit); 0 means 64 MiB")
+		publishTimeout  = fs.Duration("publish-timeout", 0, "JetStream queue confirmation budget including retries (0: one 5s attempt, max 1m)")
 		connectTimeout  = fs.Duration("connect-timeout", 0, "how long a new connection has to send CONNECT; 0 means 10s")
 		aliasMaximum    = fs.Int("topic-alias-maximum", -1, "the highest Topic Alias the broker accepts from a client, advertised in CONNACK (0 to 65535); 0 turns inbound aliases off; unset means 64")
 		sweepInterval   = fs.Duration("session-sweep-interval", 0, "how often the broker discards detached sessions whose Session Expiry Interval has passed, so a session outlives its interval by up to this long; 0 means the default")
@@ -399,6 +400,7 @@ func parseConfig(args []string, getenv func(string) string, stderr io.Writer) (*
 			MaxSessionExpiry:          *maxSessionExp,
 			ReceiveMaximum:            uint16(*receiveMaximum),
 			MaximumPacketSize:         uint32(*maxPacketSize),
+			PublishTimeout:            *publishTimeout,
 			ConnectTimeout:            *connectTimeout,
 			RetainedTombstoneTTL:      *tombstoneTTL,
 			OfflineQueueRewind:        *queueRewind,
