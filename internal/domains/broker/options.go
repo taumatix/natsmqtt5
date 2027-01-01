@@ -362,6 +362,11 @@ type Options struct {
 	// permissions on the ingest subject decide who may use it. Off by default,
 	// and then nothing listens on the subject.
 	NATSIngest bool
+	// NATSMQTTCoexist runs the broker beside nats-server's own MQTT listener on the
+	// same account: messages and retained messages cross between the two at their
+	// QoS, and a client's session moves here when it first connects. It needs no
+	// subject prefix, persistent sessions and the offline queue (nats_coexist.go).
+	NATSMQTTCoexist bool
 	// QueuePlainPublishes queues a message a plain NATS client publishes straight
 	// on a live subject, <SubjectPrefix>.<subject>, when its Mqtt5-Qos header is 1
 	// or 2. On by default since v1.3.0 (CHANGELOG.md, MIGRATION.md); set

@@ -126,6 +126,8 @@ func parseConfig(args []string, getenv func(string) string, stderr io.Writer) (*
 	adminClientCA := fs.String("admin-client-ca", "", "path to PEM CA certificates; an API caller presenting a certificate one of them signed needs no token. Not the -tls-client-ca; re-read on SIGHUP")
 	allowUndefined := fs.Bool("auth-allow-undefined-certificates", false, "with -admin-listen or -clients-kubernetes, still accept a -tls-client-ca certificate that no client definition names; by default only a defined certificate client connects")
 
+	coexistNATS := fs.Bool("nats-mqtt-coexist", false, "run beside nats-server's own MQTT listener so that clients move one at a time: messages and retained messages cross between the two at their QoS, and a client's session moves here when it first connects (needs -subject-prefix \"\", -persistent-sessions and -max-session-expiry; writes to nats-server's $MQTT streams; see https://natsmqtt5.taumatix.dev/migrate/)")
+
 	// Client definitions from Kubernetes.
 	kubeOn := fs.Bool("clients-kubernetes", false, "watch MQTTClient resources and apply them as client definitions; it turns authentication on, as -admin-listen does (see deploy/kubernetes)")
 	kubeNamespace := fs.String("kube-namespace", "", "namespace of the MQTTClient resources and their Secrets; the Pod's own by default")
@@ -256,6 +258,10 @@ func parseConfig(args []string, getenv func(string) string, stderr io.Writer) (*
 	}
 	if *tlsClientOCSP {
 		live.ocsp = &revocation.OCSP{SoftFail: *tlsClientOCSPSoftFail, Timeout: *tlsClientOCSPTimeout}
+	}
+	if *coexistNATS && (!*persistSess || *maxSessionExp == 0 || *noRetained || *noOffline || *importNATS) {
+		return nil, errors.New("-nats-mqtt-coexist needs -persistent-sessions and -max-session-expiry, retained messages " +
+			"and the offline queue, and does not go with -import-nats-mqtt")
 	}
 	var tlsConfig *tls.Config
 	if *tlsCert != "" {
@@ -410,6 +416,7 @@ func parseConfig(args []string, getenv func(string) string, stderr io.Writer) (*
 			PinAcceptMQTT3:            pinned("mqtt3", *mqtt3),
 			PinQueuePlainPublishes:    pinned("queue-plain-publishes", *queuePlain),
 			PublisherClockExpiry:      *pubClock,
+			NATSMQTTCoexist:           *coexistNATS,
 			ServerKeepAlive:           uint16(*keepAlive),
 		},
 		level:        level,

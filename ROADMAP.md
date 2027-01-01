@@ -32,15 +32,19 @@ deployment that authenticates all its clients with one token cannot move.
 
 ## Clustered nats-server
 
-**Blocked by:** nothing. The migration tests run one server. Run the import and the cut-over against a three-server
-cluster with `-replicas 3`, and against a leafnode with a JetStream domain (which may need a `-js-domain` flag).
+**Blocked by:** nothing. The migration tests run one server. Run both ways of moving against a three-server
+cluster with `-replicas 3` and two natsmqtt5 brokers, and against a leafnode with a JetStream domain (which may
+need a `-js-domain` flag). This is where a restart of nats-server stops being an outage, so it comes before the rest.
 
-## QoS 1 across the two while both run
+## Close the connections still on nats-server
 
-**Blocked by:** a design. Messages cross at QoS 0, so the cut-over needs an outage the length of a nats-server
-restart plus the import. Delivering nats-server's `Nmqtt-Pub` publishes at their QoS, and publishing into
-`$MQTT.msgs` for its subscribers, would allow draining clients gradually; naive republishing duplicates messages to
-clients still on nats-server.
+**Blocked by:** a design. With `-nats-mqtt-coexist` a client moves when it reconnects, and a DNS change closes
+nothing. nats-server can kick a connection through its system account; test that, or a natsmqtt5 option for it.
+
+## Side by side: what comes twice, and how fast
+
+**Blocked by:** real deployments. A nats-server QoS 0 subscription gets another nats-server client's QoS 1 or 2
+publish twice. The bridge handles those one at a time and its rate is not measured.
 
 ## Smaller gaps
 

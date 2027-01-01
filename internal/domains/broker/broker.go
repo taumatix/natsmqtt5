@@ -124,8 +124,10 @@ type Broker struct {
 	// plainSub takes plain publishes that ask for a queue copy, with
 	// Options.QueuePlainPublishes; see nats_plainpublish.go.
 	plainSub *nats.Subscription
-	conns    map[*conn]struct{}
-	closed   bool
+	// coexist follows nats-server's MQTT streams, with Options.NATSMQTTCoexist.
+	coexist *coexist
+	conns   map[*conn]struct{}
+	closed  bool
 	// shutdown closes when Close is called, so background work such as a
 	// delayed Will publication stops rather than firing into a dead broker.
 	shutdown chan struct{}
@@ -265,7 +267,18 @@ func NewWithContext(ctx context.Context, opts Options) (*Broker, error) {
 		b.closeNATS()
 		return nil, err
 	}
+	if err := b.startCoexist(ctx); err != nil {
+		b.stopPlain()
+		b.stopIngest()
+		b.stopReauthorize()
+		b.closeWills()
+		b.closeSessionStore()
+		b.closeRetain()
+		b.closeNATS()
+		return nil, fmt.Errorf("natsmqtt5: running beside nats-server's MQTT: %w", err)
+	}
 	if err := b.listen(); err != nil {
+		b.stopCoexist()
 		b.stopPlain()
 		b.stopIngest()
 		b.stopReauthorize()
@@ -389,6 +402,7 @@ func (b *Broker) Close() error {
 	b.stopPlain()
 	b.stopIngest()
 	b.drainConns()
+	b.stopCoexist()
 	// Waiting for the connections means every session has been through finish
 	// and has released its stored record, so a broker that shuts down cleanly
 	// leaves no record claiming it is still being served.

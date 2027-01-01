@@ -67,6 +67,8 @@ Usage of natsmqtt5:
     	URL of the NATS server to use (default "nats://127.0.0.1:4222")
   -nats-ingest
     	take messages plain NATS clients publish on <subject-prefix>.$ingest.<subject> and publish them as an MQTT client's, queue copy included
+  -nats-mqtt-coexist
+    	run beside nats-server's own MQTT listener so that clients move one at a time: messages and retained messages cross between the two at their QoS, and a client's session moves here when it first connects (needs -subject-prefix "", -persistent-sessions and -max-session-expiry; writes to nats-server's $MQTT streams; see https://natsmqtt5.taumatix.dev/migrate/)
   -nats-password string
     	NATS password
   -nats-tls-ca string

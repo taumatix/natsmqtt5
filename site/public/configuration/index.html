@@ -195,6 +195,11 @@
 <td><code>debug</code>, <code>info</code>, <code>warn</code> or <code>error</code>. Logs go to standard error.</td>
 </tr>
 <tr>
+<td><code>-nats-mqtt-coexist</code></td>
+<td><code>false</code></td>
+<td>Run beside <code>nats-server</code>'s MQTT listener and move clients as they connect. Writes into its <code>$MQTT_*</code> data. See <a href="/migrate/#move-without-an-outage">Migrate from nats-server</a>.</td>
+</tr>
+<tr>
 <td><code>-import-nats-mqtt</code></td>
 <td><code>false</code></td>
 <td>Copy what <code>nats-server</code>'s own MQTT support stored, then exit. Needs <code>-persistent-sessions</code> and <code>-max-session-expiry</code>. See <a href="/migrate/">Migrate from nats-server</a>.</td>
