@@ -100,6 +100,7 @@ What to know first:
 
 - **It writes into `nats-server`'s `$MQTT_*` data.** A client that has moved and goes back gets a new session there and has to subscribe again.
 - **A QoS 0 subscriber on `nats-server` gets another `nats-server` client's QoS 1 or 2 publish twice**, and so does a plain NATS subscriber. This ends when the publisher moves.
+- A retained message cleared on `nats-server` while natsmqtt5 is not running stays on natsmqtt5 (from source, no test). Clear it there too.
 - QoS 1 and 2 messages from `nats-server` clients cross one at a time. The rate has not been measured.
 - natsmqtt5's NATS user needs publish on `$MQTT.>`, subscribe on `$MQTT.JSA.natsmqtt5.>`, and the JetStream API on the `$MQTT_*` streams.
 - Tested with one `nats-server` and one natsmqtt5.
