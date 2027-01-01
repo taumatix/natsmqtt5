@@ -506,9 +506,9 @@ func TestTheCommandRefusesAnUnsafeAdminListener(t *testing.T) {
 		args []string
 		want string
 	}{
-		"no way to authenticate": {[]string{"-admin-listen", "127.0.0.1:0"}, "-admin-token-file or -admin-client-ca"},
-		"plaintext to the network": {[]string{"-admin-listen", ":8443", "-admin-token-file", token}, "plaintext beyond this host"},
-		"a short token":            {[]string{"-admin-listen", "127.0.0.1:0", "-admin-token-file", short}, "shorter than 16"},
+		"no way to authenticate":     {[]string{"-admin-listen", "127.0.0.1:0"}, "-admin-token-file or -admin-client-ca"},
+		"plaintext to the network":   {[]string{"-admin-listen", ":8443", "-admin-token-file", token}, "plaintext beyond this host"},
+		"a short token":              {[]string{"-admin-listen", "127.0.0.1:0", "-admin-token-file", short}, "shorter than 16"},
 		"a token without a listener": {[]string{"-admin-token-file", token}, "need -admin-listen"},
 		"one CA for both": {[]string{"-admin-listen", ":8443", "-admin-tls-cert", certPath, "-admin-tls-key", keyPath,
 			"-admin-client-ca", ca.path, "-tls-cert", certPath, "-tls-key", keyPath, "-tls-client-ca", ca.path}, "share a CA"},

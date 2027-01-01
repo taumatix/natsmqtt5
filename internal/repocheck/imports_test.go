@@ -26,8 +26,8 @@ var allowedImports = map[string][]string{
 		"internal/domains/auth/credentials", "internal/domains/auth/revocation", "internal/domains/auth/rules", "internal/domains/broker",
 	},
 
-	"internal/domains/adminapi":     {"internal/domains/auth/clients", "internal/domains/auth/clients/kvstore"},
-	"internal/domains/auth/clients": {"internal/domains/auth", "internal/domains/auth/credentials", "internal/domains/auth/rules", "internal/domains/packet"},
+	"internal/domains/adminapi":             {"internal/domains/auth/clients", "internal/domains/auth/clients/kvstore"},
+	"internal/domains/auth/clients":         {"internal/domains/auth", "internal/domains/auth/credentials", "internal/domains/auth/rules", "internal/domains/packet"},
 	"internal/domains/auth/clients/kvstore": {"internal/domains/auth/clients"},
 
 	"internal/domains/broker": {
