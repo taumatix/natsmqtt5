@@ -115,6 +115,9 @@ func (o oldDeployment) disableMQTT(t *testing.T) *natsserver.Server {
 	opts := o.opts.Clone()
 	opts.Port = o.ns.Addr().(*net.TCPAddr).Port
 	opts.MQTT = natsserver.MQTTOpts{}
+	if len(opts.TrustedOperators) > 0 {
+		opts.TrustedKeys = nil // the first start derived them from the operators
+	}
 	o.ns.Shutdown()
 	o.ns.WaitForShutdown()
 	ns, err := natsserver.NewServer(opts)

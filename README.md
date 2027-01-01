@@ -112,6 +112,13 @@ it).
 
 ## Authenticating clients
 
+**With the NATS server.** `-auth-nats` has the NATS server authenticate each MQTT client, as its own MQTT
+support does: user and password, token, a bearer JWT as the password, auth callout (not tested) and
+`no_auth_user`, with the user's publish and subscribe permissions, `deny` entries included. Only users of
+the broker's own account connect. Each MQTT client holds one NATS connection open, so that withdrawing the
+credential disconnects it. A user with restricted permissions needs publish on `$SYS.REQ.USER.INFO` and
+subscribe on `_INBOX.>`. It does not go with the other authentication flags below.
+
 **Without the flags below the broker accepts every client that can reach its listening port.** That
 applies to `-listen` and `-ws-listen`, and the flags are new in v1.4.0
 (v1.3.0 and earlier have no way to authenticate a client).

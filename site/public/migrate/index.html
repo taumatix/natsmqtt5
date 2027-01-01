@@ -60,7 +60,7 @@
   </aside>
   <article class="content">
     <h1>Migrate from nats-server</h1>
-    <nav class="toc" aria-label="On this page"><a href="#what-this-covers">What this covers</a><a href="#can-you-move-without-touching-a-client">Can you move without touching a client?</a><a href="#steps">Steps</a><a href="#move-without-an-outage">Move without an outage</a><a href="#cut-over-in-one-step">Cut over in one step</a><a href="#what-the-import-carries-over">What the import carries over</a><a href="#what-behaves-differently-afterwards">What behaves differently afterwards</a><a href="#running-both-without--nats-mqtt-coexist">Running both without -nats-mqtt-coexist</a><a href="#going-back-from-a-one-step-cut-over">Going back from a one-step cut-over</a></nav>
+    <nav class="toc" aria-label="On this page"><a href="#what-this-covers">What this covers</a><a href="#can-you-move-without-touching-a-client">Can you move without touching a client?</a><a href="#keeping-your-authentication">Keeping your authentication</a><a href="#steps">Steps</a><a href="#move-without-an-outage">Move without an outage</a><a href="#cut-over-in-one-step">Cut over in one step</a><a href="#what-the-import-carries-over">What the import carries over</a><a href="#what-behaves-differently-afterwards">What behaves differently afterwards</a><a href="#running-both-without--nats-mqtt-coexist">Running both without -nats-mqtt-coexist</a><a href="#going-back-from-a-one-step-cut-over">Going back from a one-step cut-over</a></nav>
     <h2 id="what-this-covers">What this covers</h2>
 <p>Moving the MQTT clients of a <code>nats-server</code> with an <code>mqtt {}</code> block to natsmqtt5, without changing the clients: they keep their address, credentials, Client Identifiers and topics. natsmqtt5 runs against the same NATS server, so NATS applications stay where they are.</p>
 <p>There are two ways. <strong><a href="#move-without-an-outage">Side by side</a></strong> (<code>-nats-mqtt-coexist</code>) runs natsmqtt5 next to <code>nats-server</code>'s listener and moves each client when it reconnects. <strong><a href="#cut-over-in-one-step">Cut over</a></strong> (<code>-import-nats-mqtt</code>) switches the listener off, copies the state once, and is down for that long; it only reads <code>nats-server</code>'s data.</p>
@@ -68,7 +68,7 @@
 <p>The tests behind this page run <code>nats-server</code> v2.15.3 with its MQTT listener, connect Eclipse Paho for Go (MQTT 3.1.1) to a fixed address, and repoint that address: <a href="https://github.com/taumatix/natsmqtt5/blob/main/cmd/natsmqtt5/migration_test.go">migration_test.go</a> and <a href="https://github.com/taumatix/natsmqtt5/blob/main/cmd/natsmqtt5/migration_config_test.go">migration_config_test.go</a>.</p>
 <p>Both ways are also tested on a three-server cluster with an MQTT listener on every server and two natsmqtt5 brokers (<a href="https://github.com/taumatix/natsmqtt5/blob/main/cmd/natsmqtt5/migration_cluster_test.go">migration_cluster_test.go</a>). <strong>Leafnodes, gateways and JetStream domains have not been tried.</strong></p>
 <h2 id="can-you-move-without-touching-a-client">Can you move without touching a client?</h2>
-<p><strong>Yes</strong>, if the clients authenticate with nothing, with user and password, or with a client certificate, in one NATS account.</p>
+<p><strong>Yes</strong>, if the clients are in one NATS account and authenticate with anything <code>nats-server</code> checks (users and passwords, a token, a bearer JWT, <code>no_auth_user</code>, permissions with <code>deny</code>) or with a client certificate.</p>
 <p><strong>Not today</strong> if any of these is true:</p>
 <div class="table-wrap"><table>
 <thead>
@@ -79,31 +79,27 @@
 </thead>
 <tbody>
 <tr>
-<td>JWT, NKey or auth callout for MQTT clients</td>
-<td>natsmqtt5 authenticates with passwords or client certificates</td>
-</tr>
-<tr>
-<td>An MQTT token (<code>mqtt { authorization { token } }</code>)</td>
-<td>the same, unless every client sends a User Name you can list</td>
-</tr>
-<tr>
 <td>Several accounts behind one address</td>
 <td>one natsmqtt5 serves one account; each account needs its own address</td>
-</tr>
-<tr>
-<td>Client Identifiers over 128 bytes with Clean Session 0</td>
-<td>natsmqtt5 caps them when sessions are persistent</td>
 </tr>
 <tr>
 <td>Sparkplug B certificates (<code>$sparkplug/certificates/...</code>)</td>
 <td>natsmqtt5 does not create them or restamp NDEATH (from source, no test)</td>
 </tr>
 <tr>
-<td><code>deny</code> permissions</td>
-<td>rules files only grant</td>
+<td>Client Identifiers over 128 bytes with Clean Session 0</td>
+<td>natsmqtt5 caps them when sessions are persistent</td>
 </tr>
 </tbody>
 </table></div>
+<h2 id="keeping-your-authentication">Keeping your authentication</h2>
+<p><code>-auth-nats</code> has <code>nats-server</code> authenticate each MQTT client: natsmqtt5 opens a NATS connection with the client's credentials, takes the user's permissions from it, and keeps it until the client leaves. Users, passwords, tokens and JWTs stay where they are, and a user removed or a JWT that expires disconnects the client. Auth callout goes through the same path but has not been tested, and a callout that looks for the MQTT client ID or connection type will not see them.</p>
+<p>The server configuration, not the clients, may need two changes:</p>
+<ul>
+<li>A user with <code>publish</code> or <code>subscribe</code> permissions needs publish on <code>$SYS.REQ.USER.INFO</code> and subscribe on <code>_INBOX.&gt;</code>. Without them its clients are refused.</li>
+<li>A user limited by <code>allowed_connection_types: [&quot;MQTT&quot;]</code> needs <code>STANDARD</code> added.</li>
+</ul>
+<p>Credentials set only inside <code>mqtt { authorization {} }</code> go away with that block: move them to the top-level <code>authorization</code>. Client certificates do not go through <code>-auth-nats</code>; use <code>-tls-client-ca</code> below.</p>
 <h2 id="steps">Steps</h2>
 <h3 id="1-give-the-clients-an-address-you-can-move">1. Give the clients an address you can move</h3>
 <p>The DNS name your clients use for MQTT is what you will repoint. <strong>If NATS clients use the same name, do not move the name</strong>: either run natsmqtt5 on the same host, on port 1883, once the <code>mqtt</code> block is gone (no DNS change at all), or move only port 1883 with a load balancer, Kubernetes Service or port forward. Lower the record's TTL a day ahead.</p>
@@ -116,6 +112,7 @@
 -max-session-expiry 720h      # the default is 1h; nats-server keeps a session for ever
 -offline-queue-max-age 720h   # the default is 24h; nats-server has no age limit
 -reconnect-catch-up           # off by default; without it a NATS server restart can cost a connected client a message
+-auth-nats                    # if nats-server authenticates its clients today
 </code></pre>
 <p>Then, for what you have:</p>
 <div class="table-wrap"><table>
@@ -139,20 +136,12 @@
 <td><code>-tls-client-ca</code>. The identity is the Common Name, else the first DNS name; nats-server matches email, DNS name, URI, then subject. <strong>nats-server refuses a certificate that maps to no user; natsmqtt5 accepts any certificate the CA signed</strong>, so add <code>-auth-rules-file</code></td>
 </tr>
 <tr>
-<td><code>users</code> with passwords</td>
-<td><code>-auth-password-file</code>, one <code>user:bcrypt-hash</code> line each. A bcrypt hash from the NATS configuration works as it is; hash plain-text passwords with <code>htpasswd -nB user</code></td>
+<td>users, token, JWT, <code>no_auth_user</code>, <code>permissions</code></td>
+<td><code>-auth-nats</code> (see <a href="#keeping-your-authentication">above</a>)</td>
 </tr>
 <tr>
-<td><code>no_auth_user</code></td>
-<td>an anonymous client definition, through <code>-admin-listen</code> or an <code>MQTTClient</code> resource: <code>{&quot;anonymous&quot;: true, &quot;clientIds&quot;: {&quot;any&quot;: true}, &quot;publish&quot;: [...], &quot;subscribe&quot;: [...]}</code> (<a href="https://github.com/taumatix/natsmqtt5#managing-clients-while-the-broker-runs">README</a>)</td>
-</tr>
-<tr>
-<td>any of the above</td>
-<td><code>-auth-any-client-id</code>, since <code>nats-server</code> does not tie a Client Identifier to a user</td>
-</tr>
-<tr>
-<td><code>permissions { publish/subscribe { allow } }</code></td>
-<td><code>-auth-rules-file</code>: subject <code>plant.*.temp</code> is <code>plant/+/temp</code>, <code>plant.&gt;</code> is <code>plant/#</code> (which also covers <code>plant</code> itself)</td>
+<td>passwords you would rather keep in natsmqtt5</td>
+<td><code>-auth-password-file</code> with <code>-auth-any-client-id</code>, and <code>-auth-rules-file</code> for permissions (<a href="/security/">Security</a>)</td>
 </tr>
 <tr>
 <td><code>websocket {}</code></td>

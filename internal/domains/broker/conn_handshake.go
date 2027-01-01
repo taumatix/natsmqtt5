@@ -230,6 +230,7 @@ func (c *conn) negotiate(ctx context.Context, cp *packet.Connect) error {
 		if res != nil {
 			identity = res.Identity
 			c.revocation, ownSessionsOnly, instance = res.Revocation, res.OwnSessionsOnly, res.Instance
+			c.release = res.Release
 			if res.AssignClientID != "" {
 				clientID = res.AssignClientID
 				assigned = clientID

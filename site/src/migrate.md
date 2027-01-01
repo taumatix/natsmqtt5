@@ -12,18 +12,26 @@ Both ways are also tested on a three-server cluster with an MQTT listener on eve
 
 ## Can you move without touching a client?
 
-**Yes**, if the clients authenticate with nothing, with user and password, or with a client certificate, in one NATS account.
+**Yes**, if the clients are in one NATS account and authenticate with anything `nats-server` checks (users and passwords, a token, a bearer JWT, `no_auth_user`, permissions with `deny`) or with a client certificate.
 
 **Not today** if any of these is true:
 
 | You use | Why |
 |---|---|
-| JWT, NKey or auth callout for MQTT clients | natsmqtt5 authenticates with passwords or client certificates |
-| An MQTT token (`mqtt { authorization { token } }`) | the same, unless every client sends a User Name you can list |
 | Several accounts behind one address | one natsmqtt5 serves one account; each account needs its own address |
-| Client Identifiers over 128 bytes with Clean Session 0 | natsmqtt5 caps them when sessions are persistent |
 | Sparkplug B certificates (`$sparkplug/certificates/...`) | natsmqtt5 does not create them or restamp NDEATH (from source, no test) |
-| `deny` permissions | rules files only grant |
+| Client Identifiers over 128 bytes with Clean Session 0 | natsmqtt5 caps them when sessions are persistent |
+
+## Keeping your authentication
+
+`-auth-nats` has `nats-server` authenticate each MQTT client: natsmqtt5 opens a NATS connection with the client's credentials, takes the user's permissions from it, and keeps it until the client leaves. Users, passwords, tokens and JWTs stay where they are, and a user removed or a JWT that expires disconnects the client. Auth callout goes through the same path but has not been tested, and a callout that looks for the MQTT client ID or connection type will not see them.
+
+The server configuration, not the clients, may need two changes:
+
+- A user with `publish` or `subscribe` permissions needs publish on `$SYS.REQ.USER.INFO` and subscribe on `_INBOX.>`. Without them its clients are refused.
+- A user limited by `allowed_connection_types: ["MQTT"]` needs `STANDARD` added.
+
+Credentials set only inside `mqtt { authorization {} }` go away with that block: move them to the top-level `authorization`. Client certificates do not go through `-auth-nats`; use `-tls-client-ca` below.
 
 ## Steps
 
@@ -45,6 +53,7 @@ Always:
 -max-session-expiry 720h      # the default is 1h; nats-server keeps a session for ever
 -offline-queue-max-age 720h   # the default is 24h; nats-server has no age limit
 -reconnect-catch-up           # off by default; without it a NATS server restart can cost a connected client a message
+-auth-nats                    # if nats-server authenticates its clients today
 ```
 
 Then, for what you have:
@@ -54,10 +63,8 @@ Then, for what you have:
 | `mqtt { port: 1883 }` | `-listen :1883` |
 | `mqtt { tls {...} }` | `-tls-cert`, `-tls-key`. If you set `min_version`, `cipher_suites` or `curve_preferences`, see [Old clients](/security/#old-clients-that-cannot-be-updated) |
 | `tls { verify_and_map: true }` | `-tls-client-ca`. The identity is the Common Name, else the first DNS name; nats-server matches email, DNS name, URI, then subject. **nats-server refuses a certificate that maps to no user; natsmqtt5 accepts any certificate the CA signed**, so add `-auth-rules-file` |
-| `users` with passwords | `-auth-password-file`, one `user:bcrypt-hash` line each. A bcrypt hash from the NATS configuration works as it is; hash plain-text passwords with `htpasswd -nB user` |
-| `no_auth_user` | an anonymous client definition, through `-admin-listen` or an `MQTTClient` resource: `{"anonymous": true, "clientIds": {"any": true}, "publish": [...], "subscribe": [...]}` ([README](https://github.com/taumatix/natsmqtt5#managing-clients-while-the-broker-runs)) |
-| any of the above | `-auth-any-client-id`, since `nats-server` does not tie a Client Identifier to a user |
-| `permissions { publish/subscribe { allow } }` | `-auth-rules-file`: subject `plant.*.temp` is `plant/+/temp`, `plant.>` is `plant/#` (which also covers `plant` itself) |
+| users, token, JWT, `no_auth_user`, `permissions` | `-auth-nats` (see [above](#keeping-your-authentication)) |
+| passwords you would rather keep in natsmqtt5 | `-auth-password-file` with `-auth-any-client-id`, and `-auth-rules-file` for permissions ([Security](/security/)) |
 | `websocket {}` | `-ws-listen`, and `-ws-origin '*'` or your origins: `nats-server` accepts any browser origin by default, natsmqtt5 only its own host. The path is `/mqtt`; `nats-server` accepts any path ending in `/mqtt`, so set `-ws-path` if yours is longer |
 | topics containing `*`, `>`, space or tab | `-escape-nats-wildcards`. NATS applications see `*` as `/s`, `>` as `/g`, a space as `/p` |
 | topics starting with `$` | `-allow-dollar-topics '$app,$data'`, naming each first level |

@@ -17,18 +17,29 @@ Tier 3 was closed on 2026-11-28. The whole file was audited against `main` on 20
 
 # Migration from nats-server's MQTT
 
-The second goal, beside conformance: as many deployments as possible move from nats-server's built-in MQTT by
-repointing a name, with their clients unchanged. `site/src/migrate.md` lists what moves and
-`cmd/natsmqtt5/migration*_test.go` proves it. No MUST entry is open, so these come next, most deployments first.
+The second goal, beside conformance: every supported deployment moves from nats-server's built-in MQTT with **no
+change on the client side**. `site/src/migrate.md` lists what moves and `cmd/natsmqtt5/migration*_test.go` proves
+it. No MUST entry is open, so these come next, from the most disruptive (clients must change or cannot move, times
+how common) to the least.
 
-## One token for every client
+## Several accounts behind one address
 
-**Blocked by:** nothing. nats-server's MQTT `token` (the password, under any user name) has no equivalent, so a
-deployment that authenticates all its clients with one token cannot move.
+**Blocked by:** a design. A multi-tenant nats-server serves every account on one MQTT port; one natsmqtt5 serves one
+account, so tenants cannot keep their address. `-auth-nats` already learns each client's account; what is missing is
+per-account NATS connections and JetStream assets in one process.
 
-## JWT and NKey users, and auth callout
+## Sparkplug B certificate topics
 
-**Blocked by:** a decision. Operator-mode deployments authenticate MQTT clients with a bearer JWT in the password.
+**Blocked by:** nothing. nats-server keeps NBIRTH and DBIRTH as retained copies under `$sparkplug/certificates/` and
+restamps NDEATH and DDEATH; Sparkplug host applications subscribed there see nothing after the move.
+
+## Client Identifiers over 128 bytes
+
+**Blocked by:** nothing. With persistent sessions a longer identifier is refused. Hash it into the store's key.
+
+## Auth callout under -auth-nats
+
+**Blocked by:** nothing. Untested, and a callout is not told the MQTT client ID or connection type.
 
 ## Leafnodes, gateways and JetStream domains
 
@@ -47,8 +58,8 @@ publish twice. The bridge handles those one at a time and its rate is not measur
 
 ## Smaller gaps
 
-**Blocked by:** real deployments. Sparkplug B certificate topics; `deny` permissions;
-the import holds the whole backlog in memory.
+**Blocked by:** real deployments. `deny` in natsmqtt5's own rules files; client certificates that nats-server maps
+to a user by email or subject (`verify_and_map`); the import holds the whole backlog in memory.
 
 # Tier 1: MUST statements a conforming client hits in normal use
 

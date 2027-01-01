@@ -24,8 +24,9 @@ var allowedImports = map[string][]string{
 	"cmd/natsmqtt5": {
 		"internal/domains/adminapi", "internal/domains/auth/clients", "internal/domains/auth/clients/kvstore",
 		"internal/domains/auth/credentials", "internal/domains/auth/revocation", "internal/domains/auth/rules", "internal/domains/broker",
-		"internal/domains/kube", "internal/domains/kubeclients",
+		"internal/domains/kube", "internal/domains/kubeclients", "internal/domains/auth/natsauth",
 	},
+	"internal/domains/auth/natsauth": {"internal/domains/auth", "internal/domains/packet", "internal/domains/topic"},
 
 	"internal/domains/kube":        {},
 	"internal/domains/kubeclients": {"internal/domains/auth/clients", "internal/domains/kube"},

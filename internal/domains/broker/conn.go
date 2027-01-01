@@ -47,6 +47,8 @@ type conn struct {
 	sess *session
 	// revocation is the Authenticator's handle to withdraw this connection's credential, or nil.
 	revocation *auth.Revocation
+	// release, when set, gives back what the Authenticator holds for this connection.
+	release func()
 	// resumeVerdicts holds what authoriseResume already asked the Authorizer, so
 	// mayResume does not ask a second time during one handshake.
 	resumeVerdicts map[resumeKey]bool
@@ -231,6 +233,11 @@ func newConn(b *Broker, nc net.Conn) *conn {
 func (c *conn) serve(ctx context.Context) {
 	defer c.lingerThenClose()
 	defer c.close()
+	defer func() {
+		if c.release != nil {
+			c.release()
+		}
+	}()
 
 	parent := ctx
 	ctx, cancel := context.WithCancel(parent)

@@ -15,6 +15,8 @@ Usage of natsmqtt5:
     	with -admin-listen or -clients-kubernetes, still accept a -tls-client-ca certificate that no client definition names; by default only a defined certificate client connects
   -auth-any-client-id
     	let an authenticated client use any Client Identifier; by default it must be the client's identity or start with the identity and a '-', since a session belongs to its identifier and another client that takes it over gets its subscriptions and queued messages
+  -auth-nats
+    	have the NATS server authenticate MQTT clients, as its own MQTT support does: user and password, token, JWT in the password, auth callout and no_auth_user, with the user's permissions; only users of the broker's own account, and restricted users need publish on $SYS.REQ.USER.INFO and subscribe on _INBOX.>
   -auth-password-file string
     	path to a file of user:bcrypt-hash lines (as htpasswd -nB writes); a client that sends a User Name must send the matching Password; re-read on SIGHUP
   -auth-rules-file string

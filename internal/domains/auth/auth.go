@@ -48,6 +48,14 @@ type AuthResult struct {
 	Instance string
 	// Revocation, when set, lets the Authenticator end this connection later.
 	Revocation *Revocation
+	// Release, when set, is called when this connection has ended.
+	Release func()
+}
+
+// DeliveryFilter is an Authorizer that also decides, message by message, what a
+// granted subscription may be sent.
+type DeliveryFilter interface {
+	Delivers(identity, clientID, topicName string) bool
 }
 
 // Authenticator decides whether a CONNECT is accepted.
