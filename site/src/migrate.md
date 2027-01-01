@@ -2,7 +2,9 @@
 
 Moving the MQTT clients of a `nats-server` with an `mqtt {}` block to natsmqtt5, without changing the clients: they keep their address, credentials, Client Identifiers and topics. natsmqtt5 runs against the same NATS server, so NATS applications stay where they are.
 
-`-import-nats-mqtt` is on `main` and the `:main` image, and in the first release after v1.7.0.
+There are two ways. **[Side by side](#move-without-an-outage)** (`-nats-mqtt-coexist`) runs natsmqtt5 next to `nats-server`'s listener and moves each client when it reconnects. **[Cut over](#cut-over-in-one-step)** (`-import-nats-mqtt`) switches the listener off, copies the state once, and is down for that long; it only reads `nats-server`'s data.
+
+Both are on `main` and the `:main` image, and in the first release after v1.7.0.
 
 The tests behind this page run `nats-server` v2.15.3 with its MQTT listener, connect Eclipse Paho for Go (MQTT 3.1.1) to a fixed address, and repoint that address: [migration_test.go](https://github.com/taumatix/natsmqtt5/blob/main/cmd/natsmqtt5/migration_test.go) and [migration_config_test.go](https://github.com/taumatix/natsmqtt5/blob/main/cmd/natsmqtt5/migration_config_test.go). A single NATS server only: **clusters, leafnodes, gateways and JetStream domains have not been tried.**
 
@@ -77,9 +79,34 @@ A plain subscriber sees a message published with `Mqtt5-Qos` 1 or 2 twice; the s
 
 ### 4. Rehearse
 
-Start natsmqtt5 beside `nats-server` on another port **with another `-stream-prefix`** (say `REHEARSAL`), and connect a test client. Delete the `REHEARSAL` streams and buckets before step 5: they hold the subjects the real ones need. Rehearsing with the real `-stream-prefix` would leave sessions and retained messages that the import then leaves as they are.
+Start natsmqtt5 beside `nats-server` on another port **with another `-stream-prefix`** (say `REHEARSAL`) and neither migration flag, and connect a test client. Delete the `REHEARSAL` streams and buckets before moving: they hold the subjects the real ones need. Rehearsing with the real `-stream-prefix` would leave sessions and retained messages that the move then leaves as they are.
 
-### 5. Cut over
+## Move without an outage
+
+```sh
+natsmqtt5 -nats nats://your-nats:4222 -subject-prefix "" \
+  -persistent-sessions -max-session-expiry 720h -offline-queue-max-age 720h \
+  -nats-mqtt-coexist
+```
+
+1. Start it beside `nats-server`, on its own address. At least one MQTT client must have connected to `nats-server` before, so that its `$MQTT_*` streams exist.
+2. Point the name at it. A client moves when it next connects: its subscriptions, unacknowledged messages and unfinished QoS 2 publishes come with it, and `nats-server` forgets it.
+3. A DNS change does not close connections that are open. Close them at your load balancer, restart the devices, wait, or remove the `mqtt {}` block and restart `nats-server`. In a cluster a rolling restart keeps clients served, but **clusters are untested**; a single `nats-server` restart is an outage for NATS, natsmqtt5 included.
+4. Keep `-nats-mqtt-coexist` until `nats stream info '$MQTT_sess'` shows no messages, or you accept that the clients still listed will start with a new session. Then remove the flag and delete the `$MQTT_*` streams.
+
+While both run, both sides see each other's messages at their QoS, retained messages set and cleared on either side, and away sessions get what is published on the other. Connecting to natsmqtt5 with a Client Identifier that is still connected to `nats-server` disconnects that one.
+
+What to know first:
+
+- **It writes into `nats-server`'s `$MQTT_*` data.** A client that has moved and goes back gets a new session there and has to subscribe again.
+- **A QoS 0 subscriber on `nats-server` gets another `nats-server` client's QoS 1 or 2 publish twice**, and so does a plain NATS subscriber. This ends when the publisher moves.
+- QoS 1 and 2 messages from `nats-server` clients cross one at a time. The rate has not been measured.
+- natsmqtt5's NATS user needs publish on `$MQTT.>`, subscribe on `$MQTT.JSA.natsmqtt5.>`, and the JetStream API on the `$MQTT_*` streams.
+- Tested with one `nats-server` and one natsmqtt5.
+
+Under a steady publisher, with the subscriber and then the publisher moving, the tests lose no message at QoS 1 or 2 and repeat none at QoS 2 ([migration_coexist_load_test.go](https://github.com/taumatix/natsmqtt5/blob/main/cmd/natsmqtt5/migration_coexist_load_test.go)).
+
+## Cut over in one step
 
 Clients are without a broker from step 1 until step 3 finishes. Plan for the restart plus the import, which reads each queued message one at a time.
 
@@ -121,11 +148,11 @@ It only reads `nats-server`'s streams.
 
 Live publish and subscribe at QoS 0, 1 and 2, Will Messages, a user's denied subscription (SUBACK `0x80`), TLS and WebSocket behave the same in the tests.
 
-## Running both at once
+## Running both without `-nats-mqtt-coexist`
 
-The two can serve one NATS server, and messages cross between them **at QoS 0**, so a client still on `nats-server` does not get QoS 1 from a publisher on natsmqtt5, and an offline session on either side misses the other's messages. Sessions and retained messages are not shared. This is why the steps above switch `nats-server`'s listener off before the import instead of draining clients over one DNS TTL.
+The two can serve one NATS server, but messages cross between them at QoS 0 and neither sees the other's sessions or retained messages.
 
-## Going back
+## Going back from a one-step cut-over
 
 Restore the `mqtt {}` block, restart, and point the name back. `nats-server` still has what it had at the cutover. Subscriptions and retained messages changed on natsmqtt5 are not copied back, and messages queued at the cutover are delivered again.
 

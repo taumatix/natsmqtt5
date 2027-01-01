@@ -57,9 +57,12 @@ type nmqttSession struct {
 	Clean bool                            `json:"clean"`
 	Subs  map[string]byte                 `json:"subs"`
 	Cons  map[string]*nats.ConsumerConfig `json:"cons"`
+	// PubRel is the consumer that carries a QoS 2 subscriber's PUBREL.
+	PubRel *nats.ConsumerConfig `json:"pubrel"`
 }
 
 type nmqttQueued struct {
+	id      string // the Mqtt5-Msg-Id of its offline-queue copy
 	subject string // the NATS subject, without nats-server's "$MQTT.msgs."
 	qos     packet.QoS
 	data    []byte
@@ -217,7 +220,7 @@ func (b *Broker) importSessions(ctx context.Context, q *queue.Queue, res *Import
 		}
 		// A store failure ends the import before any session is written: a record
 		// made without the message would be skipped by the next run, and lose it.
-		d, err := b.queueImported(ctx, q, seq, name, subject, m)
+		d, err := b.queueImported(ctx, q, name, subject, m)
 		if err != nil {
 			return fmt.Errorf("queueing the message on %q: %w", name, err)
 		}
@@ -232,7 +235,8 @@ func (b *Broker) importSessions(ctx context.Context, q *queue.Queue, res *Import
 		return err
 	}
 	for _, s := range sessions {
-		if err := b.createImported(ctx, s, order, queued, copies, last, res); err != nil {
+		from, delivered := replayOf(s, order, queued, copies, last)
+		if err := b.createImported(ctx, s, from, delivered, res); err != nil {
 			return err
 		}
 	}
@@ -273,8 +277,16 @@ func (b *Broker) forwardHeld(ctx context.Context, q *queue.Queue, sessions []*im
 			if err := b.retain.Put(ctx, subject, clientID, msgID, p); err != nil {
 				return fmt.Errorf("storing the retained message on %q: %w", name, err)
 			}
+			if err := b.retainForNATSMQTT(ctx, subject, p); err != nil {
+				return fmt.Errorf("storing the retained message on %q for nats-server: %w", name, err)
+			}
 		}
 		msg := natsmsg.Encode(q.LiveSubject(subject), clientID, p)
+		msg.Header.Set(natsmsg.HeaderMsgID, msgID)
+		// Beside nats-server's listener its subscribers are owed the message too.
+		if err := b.toNATSMQTT(ctx, subject, p.QoS, msg); err != nil {
+			return fmt.Errorf("storing the message on %q for nats-server: %w", name, err)
+		}
 		copied, err := b.keepImported(ctx, q, subject, msgID, msg)
 		if err != nil {
 			return fmt.Errorf("queueing the message on %q: %w", name, err)
@@ -402,7 +414,13 @@ func (b *Broker) readOwed(ctx context.Context, cfg *nats.ConsumerConfig, owed ma
 			continue
 		}
 		owed[seq] = true
+		// One natsmqtt5 stored for nats-server's subscribers keeps its own id.
+		id := m.Header.Get(natsmsg.HeaderMsgID)
+		if id == "" {
+			id = "nats-mqtt-" + strconv.FormatUint(seq, 10)
+		}
 		queued[seq] = nmqttQueued{
+			id:      id,
 			subject: strings.TrimPrefix(m.Subject, nmqttMessageRoot),
 			qos:     packet.QoS(h[0] - '0'),
 			data:    m.Data,
@@ -411,9 +429,9 @@ func (b *Broker) readOwed(ctx context.Context, cfg *nats.ConsumerConfig, owed ma
 }
 
 // queueImported stores one message in the offline queue.
-func (b *Broker) queueImported(ctx context.Context, q *queue.Queue, seq uint64, name, subject string, m nmqttQueued) (sessionstore.Delivered, error) {
+func (b *Broker) queueImported(ctx context.Context, q *queue.Queue, name, subject string, m nmqttQueued) (sessionstore.Delivered, error) {
 	msg := natsmsg.Encode(q.LiveSubject(subject), "", &packet.Publish{Topic: name, Payload: m.data, QoS: m.qos})
-	return b.keepImported(ctx, q, subject, "nats-mqtt-"+strconv.FormatUint(seq, 10), msg)
+	return b.keepImported(ctx, q, subject, m.id, msg)
 }
 
 // keepImported stores msg's queue copy under id, which also marks the live copy.
@@ -427,31 +445,38 @@ func (b *Broker) keepImported(ctx context.Context, q *queue.Queue, subject, id s
 	return sessionstore.Delivered{ID: id, Seq: stored}, err
 }
 
-// createImported writes the released record of one imported session. Its replay
-// starts at the first message it is owed, and the copies it is not owed (another
-// session's, which its filters also match) are recorded as delivered.
-func (b *Broker) createImported(ctx context.Context, s *importedSession, order []uint64, queued map[uint64]nmqttQueued,
-	copies map[uint64]sessionstore.Delivered, last uint64, res *ImportResult) error {
-	rec := s.rec
-	rec.AwayAt = time.Now()
-	rec.AwayFromSeq = last + 1
+// replayOf is where an imported session's replay starts, the first message it is
+// owed, and the copies from there it is not owed (another session's, which its
+// filters also match), which are recorded as delivered.
+func replayOf(s *importedSession, order []uint64, queued map[uint64]nmqttQueued,
+	copies map[uint64]sessionstore.Delivered, last uint64) (from uint64, delivered []sessionstore.Delivered) {
+	from = last + 1
 	if s.heldFrom != 0 {
-		rec.AwayFromSeq = s.heldFrom
+		from = s.heldFrom
 	}
 	for seq := range s.owed {
-		if c, ok := copies[seq]; ok && c.Seq < rec.AwayFromSeq {
-			rec.AwayFromSeq = c.Seq
+		if c, ok := copies[seq]; ok && c.Seq < from {
+			from = c.Seq
 		}
 	}
 	for _, seq := range order {
 		c, ok := copies[seq]
-		if !ok || s.owed[seq] || c.Seq < rec.AwayFromSeq {
+		if !ok || s.owed[seq] || c.Seq < from {
 			continue
 		}
 		if slices.ContainsFunc(s.filters, func(f string) bool { return subjectMatches(f, queued[seq].subject) }) {
-			rec.DeliveredOver = append(rec.DeliveredOver, c)
+			delivered = append(delivered, c)
 		}
 	}
+	return from, delivered
+}
+
+// createImported writes the released record of one imported session.
+func (b *Broker) createImported(ctx context.Context, s *importedSession, from uint64, delivered []sessionstore.Delivered, res *ImportResult) error {
+	rec := s.rec
+	rec.AwayAt = time.Now()
+	rec.AwayFromSeq = from
+	rec.DeliveredOver = delivered
 	rec.ExpiresAt = time.Now().Add(time.Duration(rec.ExpirySeconds) * time.Second)
 	if lost := b.store.SpillDelivered(rec, b.store.ValueLimit(), nil); lost > 0 {
 		res.skip("session %q: %d already-acknowledged ids not kept, it may be sent those again", rec.ClientID, lost)

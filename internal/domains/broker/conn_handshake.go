@@ -255,6 +255,12 @@ func (c *conn) negotiate(ctx context.Context, cp *packet.Connect) error {
 		return err
 	}
 
+	// Beside nats-server's MQTT the client's session may still be there.
+	if err := c.broker.takeFromNATSMQTT(ctx, clientID, cp.CleanStart); err != nil {
+		c.refuse(packet.ImplementationSpecificError, "the session could not be moved from nats-server")
+		return fmt.Errorf("moving the session %q from nats-server's MQTT: %w", clientID, err)
+	}
+
 	// Likewise: a policy service that cannot answer must not cost the session
 	// its filters, nor displace the connection that holds it.
 	if err := c.authoriseResume(ctx, clientID, identity, username, cleanStart); err != nil {

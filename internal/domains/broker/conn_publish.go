@@ -133,6 +133,10 @@ func (c *conn) handlePublish(ctx context.Context, p *packet.Publish) error {
 			c.logger.Warn("storing a retained message failed", "topic", topicName, "error", err)
 			return c.rejectPublish(p, packet.UnspecifiedError, "could not store the retained message")
 		}
+		if err := c.broker.retainForNATSMQTT(ctx, subject, p); err != nil {
+			c.logger.Warn("storing a retained message for nats-server failed", "topic", topicName, "error", err)
+			return c.rejectPublish(p, packet.UnspecifiedError, "could not store the retained message")
+		}
 	}
 
 	msg := natsmsg.Encode(full, c.sess.clientID, p)
@@ -143,6 +147,10 @@ func (c *conn) handlePublish(ctx context.Context, p *packet.Publish) error {
 	}
 	if c.broker.opts.PublisherClockExpiry && p.Properties != nil && p.Properties.MessageExpiryInterval != nil {
 		msg.Header.Set(natsmsg.HeaderPublishedAt, strconv.FormatInt(time.Now().UnixNano(), 10))
+	}
+	if err := c.broker.toNATSMQTT(ctx, subject, p.QoS, msg); err != nil {
+		c.logger.Warn("storing a message for nats-server's subscribers failed", "subject", full, "error", err)
+		return c.rejectPublish(p, packet.ImplementationSpecificError, "the message could not be queued")
 	}
 	if q := c.broker.queue.Load(); q != nil && p.QoS > packet.QoS0 {
 		// Queued first, and confirmed; see queue.Queue.keep for why the
@@ -508,12 +516,20 @@ func (b *Broker) publishWillFor(clientID string, will *packet.Will) {
 		if err := b.retain.Put(ctx, subject, clientID, id, p); err != nil {
 			b.logger.Warn("storing a retained will message failed", "topic", name, "error", err)
 		}
+		if err := b.retainForNATSMQTT(ctx, subject, p); err != nil {
+			b.logger.Warn("storing a retained will message for nats-server failed", "topic", name, "error", err)
+		}
 		cancel()
 	}
 
 	full := topic.Prefix(b.opts.SubjectPrefix, subject)
 	msg := natsmsg.Encode(full, clientID, p)
 	msg.Header.Set(natsmsg.HeaderMsgID, id)
+	sctx, scancel := context.WithTimeout(context.Background(), queue.KeepTimeout)
+	if err := b.toNATSMQTT(sctx, subject, p.QoS, msg); err != nil {
+		b.logger.Warn("storing a will message for nats-server's subscribers failed", "topic", name, "error", err)
+	}
+	scancel()
 	if q := b.queue.Load(); q != nil && p.QoS > packet.QoS0 {
 		if err := b.keepWill(q, subject, msg); err != nil {
 			// A Will has no one to refuse to; it still goes out live.

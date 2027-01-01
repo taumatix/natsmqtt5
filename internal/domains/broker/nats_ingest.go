@@ -132,6 +132,10 @@ func (b *Broker) publishThrough(m *nats.Msg, subjectSuffix string) (*nats.Msg, e
 			b.logger.Warn("storing a retained message from the ingest subject failed", "topic", name, "error", err)
 			return nil, errors.New("could not store the retained message")
 		}
+		if err := b.retainForNATSMQTT(ctx, subject, p); err != nil {
+			b.logger.Warn("storing a retained message for nats-server failed", "topic", name, "error", err)
+			return nil, errors.New("could not store the retained message")
+		}
 	}
 	full := topic.Prefix(b.opts.SubjectPrefix, subject)
 	msg := natsmsg.Encode(full, origin, p)
@@ -148,6 +152,10 @@ func (b *Broker) publishThrough(m *nats.Msg, subjectSuffix string) (*nats.Msg, e
 		if !strings.HasPrefix(lower, "mqtt5-") && !strings.HasPrefix(lower, "nats-") {
 			msg.Header[k] = v
 		}
+	}
+	if err := b.toNATSMQTT(ctx, subject, qos, msg); err != nil {
+		b.logger.Warn("storing a message for nats-server's subscribers failed", "subject", full, "error", err)
+		return nil, errors.New("the message could not be queued")
 	}
 	if q := b.queue.Load(); q != nil && qos > packet.QoS0 {
 		if err := q.Keep(ctx, b.js, subject, msg); err != nil {

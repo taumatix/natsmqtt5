@@ -47,6 +47,13 @@ func (b *Broker) wantsQueueCopy(msg *nats.Msg) bool {
 // publishes it again. Only a broker with an offline queue does: without one
 // there is no copy to wait for, and the message is delivered as before.
 func (b *Broker) heldForQueue(msg *nats.Msg) bool {
+	// Beside nats-server's MQTT, its QoS 1 and 2 publishes are delivered from the
+	// copy the bridge publishes with an id (nats_coexist.go).
+	if b.opts.NATSMQTTCoexist && msg.Header != nil && msg.Header.Get(natsmsg.HeaderMsgID) == "" {
+		if h := msg.Header.Get(nmqttQoSHeader); h != "" && h[0] >= '1' && h[0] <= '2' {
+			return true
+		}
+	}
 	return b.opts.QueuePlainPublishes && b.queue.Load() != nil && b.wantsQueueCopy(msg)
 }
 
