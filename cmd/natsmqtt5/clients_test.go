@@ -147,7 +147,7 @@ func (m *managed) connect(cp *paho.Connect) (*mqttClient, error) {
 	return dial(m.t, conn, cp)
 }
 
-func login(clientID, user, password string) *paho.Connect {
+func signIn(clientID, user, password string) *paho.Connect {
 	return &paho.Connect{
 		ClientID: clientID, KeepAlive: 30, CleanStart: true,
 		Username: user, UsernameFlag: user != "", Password: []byte(password), PasswordFlag: password != "",
@@ -155,7 +155,7 @@ func login(clientID, user, password string) *paho.Connect {
 }
 
 func resume(clientID, user, password string) *paho.Connect {
-	cp := login(clientID, user, password)
+	cp := signIn(clientID, user, password)
 	cp.CleanStart = false
 	expiry := uint32(600)
 	cp.Properties = &paho.ConnectProperties{SessionExpiryInterval: &expiry}
@@ -232,14 +232,14 @@ func passwordClient(password string, filters string) string {
 func TestAClientDefinedThroughTheAPIConnectsWithItsPermissions(t *testing.T) {
 	m := startManaged(t, startNATS(t))
 
-	m.refused(login("anyone", "", ""), codeNotAuthorized)
-	m.refused(login("sensor", "sensor", "pw-one"), codeBadLogin)
+	m.refused(signIn("anyone", "", ""), codeNotAuthorized)
+	m.refused(signIn("sensor", "sensor", "pw-one"), codeBadLogin)
 
 	m.define("sensor", passwordClient("pw-one", "site/%u/#"))
 
-	m.refused(login("sensor", "sensor", "wrong"), codeBadLogin)
-	m.refused(login("other", "sensor", "pw-one"), codeBadClientID)
-	c := m.accepted(login("sensor", "sensor", "pw-one"))
+	m.refused(signIn("sensor", "sensor", "wrong"), codeBadLogin)
+	m.refused(signIn("other", "sensor", "pw-one"), codeBadClientID)
+	c := m.accepted(signIn("sensor", "sensor", "pw-one"))
 	assert.Equal(t, codeSuccess+1, c.subscribe(t, "site/sensor/#"), "granted QoS 1")
 	assert.Equal(t, codeNotAuthorized, c.subscribe(t, "site/other/#"))
 	assert.Equal(t, codeSuccess, c.publish(t, "site/sensor/t", "21"))
@@ -255,12 +255,12 @@ func TestAnonymousClientsAreAnOptInDefinition(t *testing.T) {
 
 	m.define("guest", `{"anonymous":true,"clientIds":{"any":true},"subscribe":["public/#"]}`)
 
-	c := m.accepted(login("whatever-1234", "", ""))
+	c := m.accepted(signIn("whatever-1234", "", ""))
 	assert.Equal(t, byte(1), c.subscribe(t, "public/#"))
 	assert.Equal(t, codeNotAuthorized, c.subscribe(t, "site/#"))
 	assert.Equal(t, codeNotAuthorized, c.publish(t, "public/x", "1"))
-	m.refused(login("sensor-2", "", ""), codeBadClientID)
-	m.accepted(login("sensor", "sensor", "pw-one"))
+	m.refused(signIn("sensor-2", "", ""), codeBadClientID)
+	m.accepted(signIn("sensor", "sensor", "pw-one"))
 
 	status, body := m.call(http.MethodPut, "/v1/clients/guest2", `{"anonymous":true,"clientIds":{"prefixes":["g2-"]}}`)
 	assert.Equal(t, http.StatusConflict, status, body)
@@ -268,7 +268,7 @@ func TestAnonymousClientsAreAnOptInDefinition(t *testing.T) {
 	status, body = m.call(http.MethodDelete, "/v1/clients/guest", "")
 	require.Equal(t, http.StatusNoContent, status, body)
 	c.disconnected(t)
-	m.refused(login("whatever-1234", "", ""), codeNotAuthorized)
+	m.refused(signIn("whatever-1234", "", ""), codeNotAuthorized)
 }
 
 // Defining a certificate identity that got in without a definition applies to
@@ -281,13 +281,13 @@ func TestDefiningAConnectedUndefinedCertificateApplies(t *testing.T) {
 	ns := startNATS(t)
 	args := []string{"-tls-cert", certPath, "-tls-key", keyPath, "-tls-client-ca", ca.path, "-auth-allow-undefined-certificates"}
 	first, second := startManaged(t, ns, args...), startManaged(t, ns, args...)
-	c, err := dialTLS(t, second.mqtt, pool, &device, login("device-1", "", ""))
+	c, err := dialTLS(t, second.mqtt, pool, &device, signIn("device-1", "", ""))
 	require.NoError(t, err, second.logs.String())
 
 	first.define("device-1", `{"certificate":{},"disabled":true}`)
 
 	c.disconnected(t)
-	_, err = dialTLS(t, second.mqtt, pool, &device, login("device-1", "", ""))
+	_, err = dialTLS(t, second.mqtt, pool, &device, signIn("device-1", "", ""))
 	require.Error(t, err)
 }
 
@@ -319,12 +319,43 @@ func TestAnyClientIDDoesNotReachAnotherIdentitysSession(t *testing.T) {
 	assert.True(t, again.ack.SessionPresent, "its owner still resumes it")
 }
 
+// A session from before clients were defined has no owner: the client that may
+// use its identifier takes it over. So it is for sessions imported from
+// nats-server, and when authentication is turned on for an open broker.
+func TestADefinedClientTakesOverASessionNobodyOwns(t *testing.T) {
+	ns := startNATS(t)
+	open, logs := freeAddr(t), &syncBuffer{}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() {
+		done <- runContext(ctx, []string{"-nats", ns.ClientURL(), "-listen", open, "-persistent-sessions"}, env(nil), io.Discard, logs)
+	}()
+	require.Eventually(t, func() bool {
+		c, err := net.DialTimeout("tcp", open, time.Second)
+		if err == nil {
+			_ = c.Close()
+		}
+		return err == nil
+	}, 15*time.Second, 50*time.Millisecond, logs.String())
+	before := &managed{t: t, mqtt: open, logs: logs}
+	c := before.accepted(resume("sensor", "", ""))
+	c.subscribe(t, "site/cmd")
+	require.NoError(t, c.Disconnect(&paho.Disconnect{}))
+	cancel()
+	require.NoError(t, <-done)
+
+	m := startManaged(t, ns)
+	m.define("sensor", passwordClient("pw", "site/#"))
+
+	assert.True(t, m.accepted(resume("sensor", "sensor", "pw")).ack.SessionPresent)
+}
+
 // A new password closes the connection made with the old one, and keeps the session.
 func TestChangingAPasswordDisconnectsAndKeepsTheSession(t *testing.T) {
 	m := startManaged(t, startNATS(t))
 	m.define("sensor", passwordClient("pw-one", "site/#"))
 	m.define("watcher", passwordClient("pw-w", "site/#"))
-	w := m.accepted(login("watcher", "watcher", "pw-w"))
+	w := m.accepted(signIn("watcher", "watcher", "pw-w"))
 	w.subscribe(t, "site/#")
 	cp := resume("sensor", "sensor", "pw-one")
 	cp.WillMessage = &paho.WillMessage{Topic: "site/will", QoS: 1, Payload: []byte("gone")}
@@ -380,10 +411,10 @@ func TestAPermissionChangeAppliesToConnectedClients(t *testing.T) {
 	m := startManaged(t, startNATS(t))
 	m.define("sensor", passwordClient("pw", "site/#"))
 	m.define("boss", passwordClient("pw-b", "#"))
-	c := m.accepted(login("sensor", "sensor", "pw"))
+	c := m.accepted(signIn("sensor", "sensor", "pw"))
 	c.subscribe(t, "site/a")
 	c.subscribe(t, "site/b")
-	boss := m.accepted(login("boss", "boss", "pw-b"))
+	boss := m.accepted(signIn("boss", "boss", "pw-b"))
 
 	m.define("sensor", `{"password":{},"subscribe":["site/b"]}`)
 	waitLog(t, m.logs, "removing a subscription whose permission was revoked", 1)
@@ -407,7 +438,7 @@ func TestDefinitionsReachEveryBrokerAndSurviveARestart(t *testing.T) {
 
 	first.define("sensor", passwordClient("pw", "site/#"))
 	second.inForce("sensor")
-	c := second.accepted(login("sensor", "sensor", "pw"))
+	c := second.accepted(signIn("sensor", "sensor", "pw"))
 
 	status, body := first.call(http.MethodDelete, "/v1/clients/sensor", "")
 	require.Equal(t, http.StatusNoContent, status, body)
@@ -417,8 +448,8 @@ func TestDefinitionsReachEveryBrokerAndSurviveARestart(t *testing.T) {
 	first.stop()
 	second.stop()
 	third := startManaged(t, ns)
-	third.accepted(login("keeper", "keeper", "pw-k"))
-	third.refused(login("sensor", "sensor", "pw"), codeBadLogin)
+	third.accepted(signIn("keeper", "keeper", "pw-k"))
+	third.refused(signIn("sensor", "sensor", "pw"), codeBadLogin)
 }
 
 // The password file keeps working beside the API, and its names are taken.
@@ -429,7 +460,7 @@ func TestFileUsersKeepWorkingBesideDefinedClients(t *testing.T) {
 	require.NoError(t, os.WriteFile(passwords, []byte("legacy:"+string(hash)+"\n"), 0o600))
 	m := startManaged(t, startNATS(t), "-auth-password-file", passwords)
 
-	c := m.accepted(login("legacy", "legacy", "file-pw"))
+	c := m.accepted(signIn("legacy", "legacy", "file-pw"))
 	assert.Equal(t, byte(1), c.subscribe(t, "anything/#"), "a file user without a rules file is not restricted")
 
 	status, body := m.call(http.MethodPut, "/v1/clients/legacy", passwordClient("x", "#"))
@@ -437,7 +468,7 @@ func TestFileUsersKeepWorkingBesideDefinedClients(t *testing.T) {
 	status, body = m.call(http.MethodPut, "/v1/clients/thief", `{"password":{"value":"x"},"clientIds":{"exact":["legacy"]}}`)
 	assert.Equal(t, http.StatusConflict, status, body)
 	m.define("sensor", passwordClient("pw", "site/#"))
-	m.accepted(login("sensor", "sensor", "pw"))
+	m.accepted(signIn("sensor", "sensor", "pw"))
 }
 
 // A certificate connects when a definition names it, and deleting the
@@ -450,7 +481,7 @@ func TestCertificateClientsAreDefinedByName(t *testing.T) {
 	stranger := ca.clientCert(t, "device-2")
 	m := startManaged(t, startNATS(t), "-tls-cert", certPath, "-tls-key", keyPath, "-tls-client-ca", ca.path)
 	secure := func(cert *tls.Certificate, clientID string) (*mqttClient, error) {
-		return dialTLS(t, m.mqtt, pool, cert, login(clientID, "", ""))
+		return dialTLS(t, m.mqtt, pool, cert, signIn(clientID, "", ""))
 	}
 
 	_, err := secure(&device, "device-1")

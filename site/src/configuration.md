@@ -22,12 +22,17 @@ In the container image, pass flags after the image name or set variables with `-
 | `-health-listen` | | Address for `GET /healthz` and `GET /metrics`, for example `:8084`: `/healthz` is 200 while connected to NATS, 503 while not; `/metrics` counts connected clients by protocol. Empty serves none. |
 | `-tls-cert` | | PEM certificate chain. Both listeners then serve TLS only. |
 | `-tls-key` | | PEM key for `-tls-cert` |
+| `-tls-min-version` | `1.2` | `1.0` to `1.3`. |
+| `-tls-cipher-suites` | | Cipher suites for TLS 1.0 to 1.2, replacing Go's default list. See [Old clients](/security/#old-clients-that-cannot-be-updated). |
+| `-tls-allow-insecure-cipher-suites` | `false` | Needed to list a suite Go calls insecure. |
+| `-tls-curves` | | Key exchange curves, replacing Go's default list. |
 | `-tls-client-crl` | | Comma-separated PEM or DER CRLs; a listed client certificate is refused. Needs `-tls-client-ca`. |
 | `-tls-client-crl-stale` | `fail` | `fail` refuses certificates a CRL past its NextUpdate covers; `allow` accepts them. |
 | `-tls-client-ocsp` | `false` | Ask the OCSP responder in the client certificate. |
 | `-tls-client-ocsp-soft-fail` | `false` | Accept a certificate when no definite OCSP answer comes. |
 | `-tls-client-ocsp-timeout` | `5s` | Time allowed for one OCSP request. |
 | `-log-level` | `info` | `debug`, `info`, `warn` or `error`. Logs go to standard error. |
+| `-import-nats-mqtt` | `false` | Copy what `nats-server`'s own MQTT support stored, then exit. Needs `-persistent-sessions` and `-max-session-expiry`. See [Migrate from nats-server](/migrate/). |
 
 ## Protocol behaviour
 

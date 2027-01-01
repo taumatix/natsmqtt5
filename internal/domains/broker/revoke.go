@@ -37,7 +37,9 @@ func (c *conn) checkSessionOwner(ctx context.Context, clientID, identity, instan
 		}
 	}
 	switch {
-	case !held:
+	// A session with no identity was made without authentication, or imported
+	// from nats-server: whoever may use its identifier takes it over.
+	case !held, owner == "" && made == "":
 		return false, nil
 	case owner != identity && ownOnly:
 		c.refuse(packet.ClientIdentifierNotValid, "the Client Identifier belongs to another client")

@@ -116,6 +116,16 @@ func (s *Store) Plant(topicName string, payload []byte, seq uint64) {
 	s.byTopic[topicName] = &Message{TopicName: topicName, Payload: payload, Seq: seq, Stored: time.Now()}
 }
 
+// Known reports whether the store holds a message for the topic, or the marker
+// of one that was cleared.
+func (s *Store) Known(topicName string) bool {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	_, held := s.byTopic[topicName]
+	_, cleared := s.tombstones[topicName]
+	return held || cleared
+}
+
 // forget removes a topic from the view.
 func (s *Store) Forget(topicName string) {
 	s.mu.Lock()

@@ -48,6 +48,17 @@ func binaryVersion() string {
 	return "dev"
 }
 
+// importFromNATSServer is -import-nats-mqtt. Anything it leaves behind is logged, one line each.
+func importFromNATSServer(ctx context.Context, brk *broker.Broker, logger *slog.Logger) error {
+	res, err := brk.ImportNATSMQTT(ctx)
+	for _, s := range res.Skipped {
+		logger.Warn("not imported", "what", s)
+	}
+	logger.Info("imported from nats-server's MQTT support", "retained", res.Retained,
+		"sessions", res.Sessions, "queued_messages", res.Queued, "skipped", len(res.Skipped))
+	return err
+}
+
 func main() {
 	err := run(os.Args[1:], os.Getenv, os.Stdout, os.Stderr)
 	switch {
@@ -82,6 +93,9 @@ func runContext(ctx context.Context, args []string, getenv func(string) string, 
 
 	if cfg.live != nil {
 		cfg.live.logger = cfg.broker.Logger
+		if cfg.tls != nil {
+			cfg.live.policy.warn(cfg.broker.Logger)
+		}
 	}
 	startCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	brk, err := broker.NewWithContext(startCtx, cfg.broker)
@@ -94,6 +108,10 @@ func runContext(ctx context.Context, args []string, getenv func(string) string, 
 			cfg.broker.Logger.Warn("closing the broker", "error", err)
 		}
 	}()
+
+	if cfg.importNATS {
+		return importFromNATSServer(ctx, brk, cfg.broker.Logger)
+	}
 
 	// After the password file reload, so the identifier check sees the users now in force; the
 	// broker exists only now, which is why this one is not appended in parseConfig.

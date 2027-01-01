@@ -13,7 +13,7 @@ at the NATS cluster you already run instead of deploying a second message bus.
 
 [issue3369]: https://github.com/nats-io/nats-server/issues/3369
 
-> **Built against:** MQTT 5.0 (OASIS, 2019-03-07). The latest release, v1.6.0, is built with `nats.go`
+> **Built against:** MQTT 5.0 (OASIS, 2019-03-07). The latest release, v1.7.0, is built with `nats.go`
 > v1.56.0 and tested against `nats-server` v2.15.3; [UPSTREAM.md](UPSTREAM.md) has what `main` tracks.
 > Since v1.3.0 natsmqtt5 is only a program; code that imports its Go packages stays on v1.2.2.
 > Since v0.9.1 this
@@ -28,6 +28,9 @@ at the NATS cluster you already run instead of deploying a second message bus.
 
 [g54]: https://pkg.go.dev/vuln/GO-2026-6354
 [g55]: https://pkg.go.dev/vuln/GO-2026-6355
+
+Already using `nats-server`'s MQTT? [Migrate from nats-server](https://natsmqtt5.taumatix.dev/migrate/)
+keeps your clients' addresses, sessions and retained messages.
 
 ```
 MQTT 5, 3.1.1, 3.1 ──TCP/TLS/WS──▶ natsmqtt5 ──▶ your existing NATS server
@@ -72,11 +75,11 @@ As a container, against a NATS server you already run:
 ```sh
 docker run --rm -p 1883:1883 \
   -e NATSMQTT5_NATS=nats://your-nats-server:4222 \
-  ghcr.io/taumatix/natsmqtt5:v1.6.0
+  ghcr.io/taumatix/natsmqtt5:v1.7.0
 ```
 
 Images are published for `linux/amd64` and `linux/arm64` on every release, as
-`:v1.6.0`, `:1.6.0`, `:1.6` and `:latest`. They are built from
+`:v1.7.0`, `:1.7.0`, `:1.7` and `:latest`. They are built from
 [distroless/static][distroless], so there is no shell and no package manager in
 them, and the broker runs as a non-root user.
 
@@ -84,7 +87,7 @@ If you have no NATS server yet, [compose.yaml](compose.yaml) starts one with
 JetStream enabled and the broker in front of it:
 
 ```sh
-curl -O https://raw.githubusercontent.com/taumatix/natsmqtt5/v1.6.0/compose.yaml
+curl -O https://raw.githubusercontent.com/taumatix/natsmqtt5/v1.7.0/compose.yaml
 docker compose up -d
 mosquitto_pub -V 5 -h localhost -p 1883 -t sensors/7/temp -m 21.5
 ```
@@ -92,14 +95,14 @@ mosquitto_pub -V 5 -h localhost -p 1883 -t sensors/7/temp -m 21.5
 Every flag has an environment variable twin: upper-case, `-` becomes `_`,
 behind a `NATSMQTT5_` prefix, so `-subject-prefix` is
 `NATSMQTT5_SUBJECT_PREFIX`. An explicit flag beats the environment. Run
-`docker run --rm ghcr.io/taumatix/natsmqtt5:v1.6.0 -h` for the full list. `ghcr.io/taumatix/natsmqtt5:main` is built from the tip of `main` on every merge, for trying a change before its release.
+`docker run --rm ghcr.io/taumatix/natsmqtt5:v1.7.0 -h` for the full list. `ghcr.io/taumatix/natsmqtt5:main` is built from the tip of `main` on every merge, for trying a change before its release.
 
 [distroless]: https://github.com/GoogleContainerTools/distroless
 
 As a binary:
 
 ```sh
-go install github.com/taumatix/natsmqtt5/cmd/natsmqtt5@v1.6.0
+go install github.com/taumatix/natsmqtt5/cmd/natsmqtt5@v1.7.0
 natsmqtt5 -nats nats://localhost:4222 -listen :1883
 ```
 
@@ -194,6 +197,37 @@ authentication method`. Passwords sent without `-tls-cert` cross the network in 
 on the broker's NATS user apply to the broker as a whole, not to individual MQTT clients. By itself this
 leaves every authenticated client free to publish and subscribe anywhere; `-auth-rules-file` below narrows
 that. Tracked in [ROADMAP.md](ROADMAP.md).
+
+### Old clients that cannot be updated
+
+The listeners take TLS 1.2 or later with Go's default cipher suites. Four flags change that, on `-listen`
+and `-ws-listen` together:
+
+| Flag | Value |
+|---|---|
+| `-tls-min-version` | `1.0`, `1.1`, `1.2` (default) or `1.3` |
+| `-tls-cipher-suites` | Comma-separated [Go suite names](https://pkg.go.dev/crypto/tls#pkg-constants) for TLS 1.0 to 1.2. It replaces the default list; the word `default` in it stands for that list. TLS 1.3 suites cannot be chosen and stay on |
+| `-tls-allow-insecure-cipher-suites` | Needed to name a suite Go lists as insecure: RSA key exchange (`TLS_RSA_*`), 3DES, RC4, CBC-SHA256 |
+| `-tls-curves` | `CurveP256`, `CurveP384`, `CurveP521`, `X25519`, `X25519MLKEM768`, `SecP256r1MLKEM768`, `SecP384r1MLKEM1024` |
+
+For a device that only speaks TLS 1.0 with RSA key exchange:
+
+```sh
+natsmqtt5 -tls-cert server.pem -tls-key server.key \
+  -tls-min-version 1.0 -tls-allow-insecure-cipher-suites \
+  -tls-cipher-suites default,TLS_RSA_WITH_AES_128_CBC_SHA
+```
+
+- A weak suite or version is open to every client that connects to these listeners. A client that also offers a
+  current suite is given the current one.
+- `TLS_RSA_*` and `TLS_ECDHE_RSA_*` suites need an RSA certificate in `-tls-cert`; `TLS_ECDHE_ECDSA_*` need an
+  ECDSA one.
+- A TLS 1.2 client that offers only SHA-1 signatures, or sends no list of them, fails with `ECDHE` suites
+  even when the suite is listed. Start the broker with `GODEBUG=tlssha1=1` in its environment to accept it.
+- There is no SSLv3, finite-field DHE, CCM or PSK. A client that needs one of those needs a TLS terminator in
+  front of the broker.
+- Coming from nats-server's `mqtt { tls { ... } }`: `cipher_suites`, `allow_insecure_cipher_suites`,
+  `curve_preferences` and `min_version` are these four flags, with the same suite and curve names.
 
 ### Authorizing clients
 

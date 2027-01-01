@@ -15,6 +15,38 @@ Every entry opens with a **Blocked by:** line saying what stops it: *nothing* (a
 *a release*, *a major version*, *a cross-broker design*, or *real deployments* (evidence only a user's workload gives).
 Tier 3 was closed on 2026-11-28. The whole file was audited against `main` on 2026-11-26 (Tier 2 closed 2026-11-25, #264-#268; the v1.3.0 defaults, #270, left the entries under Operations).
 
+# Migration from nats-server's MQTT
+
+The second goal, beside conformance: as many deployments as possible move from nats-server's built-in MQTT by
+repointing a name, with their clients unchanged. `site/src/migrate.md` lists what moves and
+`cmd/natsmqtt5/migration*_test.go` proves it. No MUST entry is open, so these come next, most deployments first.
+
+## A token or anonymous identity
+
+**Blocked by:** nothing. nats-server's `no_auth_user` and MQTT `token` have no equivalent, so a deployment that lets
+some clients in without credentials, or authenticates all of them with one token, cannot move.
+
+## JWT and NKey users, and auth callout
+
+**Blocked by:** a decision. Operator-mode deployments authenticate MQTT clients with a bearer JWT in the password.
+
+## Clustered nats-server
+
+**Blocked by:** nothing. The migration tests run one server. Run the import and the cut-over against a three-server
+cluster with `-replicas 3`, and against a leafnode with a JetStream domain (which may need a `-js-domain` flag).
+
+## QoS 1 across the two while both run
+
+**Blocked by:** a design. Messages cross at QoS 0, so the cut-over needs an outage the length of a nats-server
+restart plus the import. Delivering nats-server's `Nmqtt-Pub` publishes at their QoS, and publishing into
+`$MQTT.msgs` for its subscribers, would allow draining clients gradually; naive republishing duplicates messages to
+clients still on nats-server.
+
+## Smaller gaps
+
+**Blocked by:** real deployments. Sparkplug B certificate topics; a QoS 2 publish a client had not released at the
+cut-over (`$MQTT_qos2in`) is lost; `deny` permissions; the import holds the whole backlog in memory.
+
 # Tier 1: MUST statements a conforming client hits in normal use
 
 No entry is open. The replay cursor (2026-10-31, `replay_cursor.go`, `replay_cursor_test.go`) closed the last two: a
@@ -444,6 +476,21 @@ rules and removes the subscriptions and Wills they no longer grant without closi
    prefix granted to a named identity can still collide with a certificate identity issued later; (d) a rule's
    maximum QoS and retain flag; (e) a reload that removes an identity's rights leaves its connection open and
    its client is not told which filters it lost.
+
+## Weak TLS settings apply to every client on the listeners
+
+**Blocked by:** *a decision*.
+
+`-tls-min-version`, `-tls-cipher-suites` and `-tls-curves` (done 2027-01-01, `cmd/natsmqtt5/tlspolicy_test.go`) let
+an old device in, and they let every other client on those listeners negotiate the same weak settings. The suite is
+chosen before the broker has read the CONNECT, so the restriction has to come after the handshake: the listener
+accepts the weak setting, and CONNECT is refused when a client not named for it (by identity, Client Identifier or
+MQTT version) negotiated it. Where that is written down (`-auth-rules-file` or a file of its own) is the decision.
+Choosing at the handshake instead has only what the ClientHello carries (SNI, offered versions and suites) and the
+source address to go on.
+
+Also left: the broker does not say which suite and version each client negotiated, so an operator cannot tell when
+the last old device is gone and the setting can be removed.
 
 ## Splitting the engine
 

@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Migrate from nats-server | natsmqtt5</title>
+  <meta name="description" content="Move from nats-server&#39;s built-in MQTT without changing clients: steps, what carries over, what does not.">
+  <link rel="canonical" href="https://natsmqtt5.taumatix.dev/migrate/">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+  <meta property="og:title" content="natsmqtt5">
+  <meta property="og:description" content="natsmqtt5 is an MQTT 5 broker that uses the NATS server you already run to carry and store messages.">
+  <meta property="og:image" content="https://taumatix.dev/assets/og.png">
+  <meta property="og:url" content="https://natsmqtt5.taumatix.dev/migrate/">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="stylesheet" href="/assets/style.css">
+  <link rel="stylesheet" href="/assets/docs.css">
+</head>
+<body>
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="/">
+      <img src="/assets/logo.png" width="32" height="32" alt="">
+      natsmqtt5 <small>by Taumatix</small>
+    </a>
+    <nav class="nav" aria-label="Primary">
+      <a href="/get-started/">Get started</a>
+      <a href="/configuration/">Configuration</a>
+      <a href="/migrate/">Migrate from nats-server</a>
+      <a href="/operate/">Operate</a>
+      <a href="https://taumatix.dev/">taumatix.dev</a>
+    </nav>
+    <div class="header-actions">
+      <a class="btn" href="https://github.com/taumatix/natsmqtt5">
+        <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
+        GitHub
+      </a>
+      <button class="btn icon-btn" id="theme" type="button" aria-label="Toggle colour theme">
+        <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 1a7 7 0 1 0 0 14V1z"/><circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+<main>
+<div class="wrap docs">
+  <aside class="side">
+    <details open>
+      <summary>Documentation</summary>
+      <ul>
+        <li><a href="/">Overview</a></li>
+        <li><a href="/get-started/">Get started</a></li>
+        <li><a href="/configuration/">Configuration</a></li>
+        <li><a href="/migrate/" aria-current="page">Migrate from nats-server</a></li>
+        <li><a href="/operate/">Operate</a></li>
+        <li><a href="/security/">Security</a></li>
+        <li><a href="/nats/">Working from NATS</a></li>
+        <li><a href="/limits/">Limits and conformance</a></li>
+        </ul>
+    </details>
+  </aside>
+  <article class="content">
+    <h1>Migrate from nats-server</h1>
+    <nav class="toc" aria-label="On this page"><a href="#what-this-covers">What this covers</a><a href="#can-you-move-without-touching-a-client">Can you move without touching a client?</a><a href="#steps">Steps</a><a href="#what-the-import-carries-over">What the import carries over</a><a href="#what-behaves-differently-afterwards">What behaves differently afterwards</a><a href="#running-both-at-once">Running both at once</a><a href="#going-back">Going back</a></nav>
+    <h2 id="what-this-covers">What this covers</h2>
+<p>Moving the MQTT clients of a <code>nats-server</code> with an <code>mqtt {}</code> block to natsmqtt5, without changing the clients: they keep their address, credentials, Client Identifiers and topics. natsmqtt5 runs against the same NATS server, so NATS applications stay where they are.</p>
+<p><code>-import-nats-mqtt</code> is on <code>main</code> and the <code>:main</code> image, and in the first release after v1.7.0.</p>
+<p>The tests behind this page run <code>nats-server</code> v2.15.3 with its MQTT listener, connect Eclipse Paho for Go (MQTT 3.1.1) to a fixed address, and repoint that address: <a href="https://github.com/taumatix/natsmqtt5/blob/main/cmd/natsmqtt5/migration_test.go">migration_test.go</a> and <a href="https://github.com/taumatix/natsmqtt5/blob/main/cmd/natsmqtt5/migration_config_test.go">migration_config_test.go</a>. A single NATS server only: <strong>clusters, leafnodes, gateways and JetStream domains have not been tried.</strong></p>
+<h2 id="can-you-move-without-touching-a-client">Can you move without touching a client?</h2>
+<p><strong>Yes</strong>, if the clients authenticate with nothing, with user and password, or with a client certificate, in one NATS account.</p>
+<p><strong>Not today</strong> if any of these is true:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>You use</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>JWT, NKey or auth callout for MQTT clients</td>
+<td>natsmqtt5 authenticates with a password file or client certificates</td>
+</tr>
+<tr>
+<td>An MQTT token (<code>mqtt { authorization { token } }</code>)</td>
+<td>the same, unless every client sends a User Name you can list</td>
+</tr>
+<tr>
+<td><code>no_auth_user</code> beside real users</td>
+<td>natsmqtt5 has no anonymous identity once authentication is on</td>
+</tr>
+<tr>
+<td>Several accounts behind one address</td>
+<td>one natsmqtt5 serves one account; each account needs its own address</td>
+</tr>
+<tr>
+<td>Client Identifiers over 128 bytes with Clean Session 0</td>
+<td>natsmqtt5 caps them when sessions are persistent</td>
+</tr>
+<tr>
+<td>Sparkplug B certificates (<code>$sparkplug/certificates/...</code>)</td>
+<td>natsmqtt5 does not create them or restamp NDEATH (from source, no test)</td>
+</tr>
+<tr>
+<td><code>deny</code> permissions</td>
+<td>rules files only grant</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="steps">Steps</h2>
+<h3 id="1-give-the-clients-an-address-you-can-move">1. Give the clients an address you can move</h3>
+<p>The DNS name your clients use for MQTT is what you will repoint. <strong>If NATS clients use the same name, do not move the name</strong>: either run natsmqtt5 on the same host, on port 1883, once the <code>mqtt</code> block is gone (no DNS change at all), or move only port 1883 with a load balancer, Kubernetes Service or port forward. Lower the record's TTL a day ahead.</p>
+<p>Serve the same TLS certificate (<code>-tls-cert</code>, <code>-tls-key</code>) on the same name, so clients trust it as before.</p>
+<p>MQTT over WebSocket shares <code>nats-server</code>'s WebSocket port with NATS WebSocket clients. If you have both, route the path <code>/mqtt</code> to natsmqtt5 in a reverse proxy instead of moving the port.</p>
+<h3 id="2-translate-the-configuration">2. Translate the configuration</h3>
+<p>Always:</p>
+<pre><code>-subject-prefix &quot;&quot;            # topic a/b stays the subject a.b
+-persistent-sessions          # off by default; nats-server's sessions survive restarts
+-max-session-expiry 720h      # the default is 1h; nats-server keeps a session for ever
+-offline-queue-max-age 720h   # the default is 24h; nats-server has no age limit
+</code></pre>
+<p>Then, for what you have:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>nats-server</th>
+<th>natsmqtt5</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>mqtt { port: 1883 }</code></td>
+<td><code>-listen :1883</code></td>
+</tr>
+<tr>
+<td><code>mqtt { tls {...} }</code></td>
+<td><code>-tls-cert</code>, <code>-tls-key</code>. If you set <code>min_version</code>, <code>cipher_suites</code> or <code>curve_preferences</code>, see <a href="/security/#old-clients-that-cannot-be-updated">Old clients</a></td>
+</tr>
+<tr>
+<td><code>tls { verify_and_map: true }</code></td>
+<td><code>-tls-client-ca</code>. The identity is the Common Name, else the first DNS name; nats-server matches email, DNS name, URI, then subject. <strong>nats-server refuses a certificate that maps to no user; natsmqtt5 accepts any certificate the CA signed</strong>, so add <code>-auth-rules-file</code></td>
+</tr>
+<tr>
+<td><code>users</code> with passwords</td>
+<td><code>-auth-password-file</code>, one <code>user:bcrypt-hash</code> line each. A bcrypt hash from the NATS configuration works as it is; hash plain-text passwords with <code>htpasswd -nB user</code></td>
+</tr>
+<tr>
+<td>any of the above</td>
+<td><code>-auth-any-client-id</code>, since <code>nats-server</code> does not tie a Client Identifier to a user</td>
+</tr>
+<tr>
+<td><code>permissions { publish/subscribe { allow } }</code></td>
+<td><code>-auth-rules-file</code>: subject <code>plant.*.temp</code> is <code>plant/+/temp</code>, <code>plant.&gt;</code> is <code>plant/#</code> (which also covers <code>plant</code> itself)</td>
+</tr>
+<tr>
+<td><code>websocket {}</code></td>
+<td><code>-ws-listen</code>, and <code>-ws-origin '*'</code> or your origins: <code>nats-server</code> accepts any browser origin by default, natsmqtt5 only its own host. The path is <code>/mqtt</code>; <code>nats-server</code> accepts any path ending in <code>/mqtt</code>, so set <code>-ws-path</code> if yours is longer</td>
+</tr>
+<tr>
+<td>topics containing <code>*</code>, <code>&gt;</code>, space or tab</td>
+<td><code>-escape-nats-wildcards</code>. NATS applications see <code>*</code> as <code>/s</code>, <code>&gt;</code> as <code>/g</code>, a space as <code>/p</code></td>
+</tr>
+<tr>
+<td>topics starting with <code>$</code></td>
+<td><code>-allow-dollar-topics '$app,$data'</code>, naming each first level</td>
+</tr>
+<tr>
+<td><code>max_ack_pending</code></td>
+<td><code>-receive-maximum</code> (both default to 1024)</td>
+</tr>
+<tr>
+<td><code>reject_qos2_publish</code></td>
+<td><code>-max-qos 1</code> is the nearest</td>
+</tr>
+<tr>
+<td><code>stream_replicas: 3</code></td>
+<td><code>-replicas 3</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>natsmqtt5's own NATS user needs the permissions in <a href="/security/">Security</a>, and for the import also the JetStream API on the <code>$MQTT_*</code> streams.</p>
+<h3 id="3-update-nats-applications">3. Update NATS applications</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>An application that</th>
+<th>did this with nats-server</th>
+<th>does this with natsmqtt5</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>subscribes to MQTT topics</td>
+<td><code>a.b</code></td>
+<td><code>a.b</code>, unchanged</td>
+</tr>
+<tr>
+<td>publishes to MQTT clients at QoS 0</td>
+<td>plain publish</td>
+<td>unchanged</td>
+</tr>
+<tr>
+<td>reads the publisher's QoS</td>
+<td>header <code>Nmqtt-Pub</code></td>
+<td>header <code>Mqtt5-Qos</code></td>
+</tr>
+<tr>
+<td>publishes at QoS 1 or 2</td>
+<td>into <code>$MQTT.msgs.a.b</code> with <code>Nmqtt-Pub</code></td>
+<td>publish <code>a.b</code> with header <code>Mqtt5-Qos: 1</code></td>
+</tr>
+<tr>
+<td>sets a retained message</td>
+<td>into <code>$MQTT.rmsgs.a.b</code></td>
+<td>request <code>$ingest.a.b</code> with header <code>Mqtt5-Retain: 1</code>, broker run with <code>-nats-ingest</code></td>
+</tr>
+<tr>
+<td>counts MQTT clients in <code>/connz</code></td>
+<td><code>mqtt_client</code></td>
+<td><code>/metrics</code> on <code>-health-listen</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>A plain subscriber sees a message published with <code>Mqtt5-Qos</code> 1 or 2 twice; the second copy has <code>Mqtt5-Msg-Id</code>.</p>
+<h3 id="4-rehearse">4. Rehearse</h3>
+<p>Start natsmqtt5 beside <code>nats-server</code> on another port <strong>with another <code>-stream-prefix</code></strong> (say <code>REHEARSAL</code>), and connect a test client. Delete the <code>REHEARSAL</code> streams and buckets before step 5: they hold the subjects the real ones need. Rehearsing with the real <code>-stream-prefix</code> would leave sessions and retained messages that the import then leaves as they are.</p>
+<h3 id="5-cut-over">5. Cut over</h3>
+<p>Clients are without a broker from step 1 until step 3 finishes. Plan for the restart plus the import, which reads each queued message one at a time.</p>
+<ol>
+<li>
+<p>Remove the <code>mqtt {}</code> block and restart <code>nats-server</code> (the block cannot be reloaded). In a cluster, do every server before going on.</p>
+</li>
+<li>
+<p>Import, once:</p>
+<pre><code class="language-sh">natsmqtt5 -nats nats://your-nats:4222 -subject-prefix &quot;&quot; \
+  -persistent-sessions -max-session-expiry 720h -offline-queue-max-age 720h \
+  -import-nats-mqtt
+</code></pre>
+<p>It exits after logging <code>retained=… sessions=… queued_messages=… skipped=…</code>, with one <code>not imported</code> line per thing it left behind. Pass the same <code>-stream-prefix</code>, <code>-replicas</code>, <code>-storage</code>, <code>-escape-nats-wildcards</code> and <code>-allow-dollar-topics</code> you will serve with. If it fails, fix the cause and run it again before starting the broker.</p>
+</li>
+<li>
+<p>Start natsmqtt5 without <code>-import-nats-mqtt</code>.</p>
+</li>
+<li>
+<p>Point the name at it. Clients reconnect on their own. One that resolves the name only at start-up has to be restarted.</p>
+</li>
+</ol>
+<h2 id="what-the-import-carries-over">What the import carries over</h2>
+<p>It only reads <code>nats-server</code>'s streams.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>State</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Retained messages, with their QoS</td>
+<td>Copied. Cleared topics stay cleared</td>
+</tr>
+<tr>
+<td>Sessions of Clean Session 0 clients, with their subscriptions</td>
+<td>Copied: the client gets Session Present 1 and does not need to subscribe again</td>
+</tr>
+<tr>
+<td>QoS 1 and 2 messages not yet acknowledged</td>
+<td>Delivered when the client reconnects. One that was in flight at the restart arrives again, without the DUP flag (from source, no test)</td>
+</tr>
+<tr>
+<td>A QoS 2 publish from a client that had not finished its handshake</td>
+<td><strong>Lost</strong> (from source, no test). Stop publishers first if that matters</td>
+</tr>
+<tr>
+<td>Will Messages</td>
+<td>Not stored by <code>nats-server</code>; each client's next CONNECT sets its Will again</td>
+</tr>
+<tr>
+<td>Clean Session 1 sessions</td>
+<td>Nothing to copy</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="what-behaves-differently-afterwards">What behaves differently afterwards</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th></th>
+<th>nats-server</th>
+<th>natsmqtt5</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Unacknowledged QoS 1 on a live connection</td>
+<td>resent after <code>ack_wait</code> (30s)</td>
+<td>resent when the client reconnects, as MQTT requires</td>
+</tr>
+<tr>
+<td><code>$share/group/filter</code></td>
+<td>an ordinary topic name</td>
+<td>a shared subscription</td>
+</tr>
+<tr>
+<td>Sessions</td>
+<td>kept for ever</td>
+<td>dropped <code>-max-session-expiry</code> after disconnecting</td>
+</tr>
+<tr>
+<td>Queued messages</td>
+<td>kept until acknowledged</td>
+<td>dropped after <code>-offline-queue-max-age</code></td>
+</tr>
+<tr>
+<td>MQTT 5</td>
+<td>refused</td>
+<td>accepted</td>
+</tr>
+</tbody>
+</table></div>
+<p>Live publish and subscribe at QoS 0, 1 and 2, Will Messages, a user's denied subscription (SUBACK <code>0x80</code>), TLS and WebSocket behave the same in the tests.</p>
+<h2 id="running-both-at-once">Running both at once</h2>
+<p>The two can serve one NATS server, and messages cross between them <strong>at QoS 0</strong>, so a client still on <code>nats-server</code> does not get QoS 1 from a publisher on natsmqtt5, and an offline session on either side misses the other's messages. Sessions and retained messages are not shared. This is why the steps above switch <code>nats-server</code>'s listener off before the import instead of draining clients over one DNS TTL.</p>
+<h2 id="going-back">Going back</h2>
+<p>Restore the <code>mqtt {}</code> block, restart, and point the name back. <code>nats-server</code> still has what it had at the cutover. Subscriptions and retained messages changed on natsmqtt5 are not copied back, and messages queued at the cutover are delivered again.</p>
+<p>When you are sure, delete the old data: <code>nats stream rm '$MQTT_sess'</code>, and the same for <code>$MQTT_msgs</code>, <code>$MQTT_rmsgs</code>, <code>$MQTT_out</code> and <code>$MQTT_qos2in</code>.</p>
+
+    <nav class="pager" aria-label="Pages">
+      <span><a href="/configuration/">&larr; Configuration</a></span>
+      <span><a href="/operate/">Operate &rarr;</a></span>
+    </nav>
+  </article>
+</div>
+</main>
+<footer class="site-footer">
+  <div class="wrap">
+    <div>&copy; 2026 Taumatix. Apache-2.0. Not affiliated with the NATS project, Synadia or OASIS.</div>
+    <nav aria-label="Footer">
+      <a href="https://github.com/taumatix/natsmqtt5">Source</a>
+      <a href="https://github.com/taumatix/natsmqtt5/blob/main/CHANGELOG.md">Changelog</a>
+      <a href="https://github.com/taumatix/natsmqtt5/blob/main/UPSTREAM.md">Upstream pins</a>
+      <a href="https://github.com/taumatix/natsmqtt5/blob/main/ROADMAP.md">Roadmap</a>
+      <a href="https://taumatix.dev/">taumatix.dev</a>
+    </nav>
+  </div>
+</footer>
+<script src="/assets/site.js"></script>
+<script src="/assets/docs.js"></script>
+</body>
+</html>

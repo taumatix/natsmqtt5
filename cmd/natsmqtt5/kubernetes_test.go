@@ -175,7 +175,7 @@ func TestTheCommandFollowsMQTTClientResources(t *testing.T) {
 	m := startManaged(t, startNATS(t), k.flags()...)
 
 	t.Run("a resource that predates the broker", func(t *testing.T) {
-		c := m.accepted(login("sensor", "sensor", "pw"))
+		c := m.accepted(signIn("sensor", "sensor", "pw"))
 		assert.Equal(t, byte(1), c.subscribe(t, "site/sensor/a"))
 		assert.Equal(t, codeNotAuthorized, c.publish(t, "site/other", "1"))
 		k.ready("sensor", "True/InForce")
@@ -189,12 +189,12 @@ func TestTheCommandFollowsMQTTClientResources(t *testing.T) {
 		c.disconnected(t)
 		again := m.eventually("meter", "second")
 		assert.True(t, again.ack.SessionPresent, "a rotated password keeps the session")
-		m.refused(login("meter", "meter", "first"), codeBadLogin)
+		m.refused(signIn("meter", "meter", "first"), codeBadLogin)
 
 		k.kubectl("", "delete", "secret", "meter-password", "-n", "default")
 		again.disconnected(t)
 		k.ready("meter", "False/BadPassword")
-		m.refused(login("meter", "meter", "second"), codeBadLogin)
+		m.refused(signIn("meter", "meter", "second"), codeBadLogin)
 		k.secret("meter-password", "third")
 		assert.True(t, m.eventually("meter", "third").ack.SessionPresent, "and so does a Secret that was missing for a while")
 	})
@@ -206,7 +206,7 @@ func TestTheCommandFollowsMQTTClientResources(t *testing.T) {
 	})
 
 	t.Run("permissions change under a live connection", func(t *testing.T) {
-		c := m.accepted(login("sensor-live", "sensor", "pw"))
+		c := m.accepted(signIn("sensor-live", "sensor", "pw"))
 		c.subscribe(t, "site/sensor/a")
 		k.define("sensor", `{"password":{"hash":"`+hashOfExisting(t, k, "sensor")+`"},"publish":["site/%u/#"]}`)
 		waitLog(t, m.logs, "removing a subscription whose permission was revoked", 1)
@@ -220,7 +220,7 @@ func TestTheCommandFollowsMQTTClientResources(t *testing.T) {
 		k.ready("guest", "True/InForce")
 		k.define("visitor", `{"anonymous":true,"clientIds":{"prefixes":["v-"]}}`)
 		k.ready("visitor", "False/Rejected")
-		m.accepted(login("someone", "", ""))
+		m.accepted(signIn("someone", "", ""))
 	})
 
 	t.Run("the API server refuses a resource with two password sources", func(t *testing.T) {
@@ -234,7 +234,7 @@ func TestTheCommandFollowsMQTTClientResources(t *testing.T) {
 		c := m.eventually("pump", "from-hash")
 		k.kubectl("", "delete", "mqttclient", "pump", "-n", "default")
 		c.disconnected(t)
-		m.refused(login("pump", "pump", "from-hash"), codeBadLogin)
+		m.refused(signIn("pump", "pump", "from-hash"), codeBadLogin)
 		k.define("pump", `{"password":{"hashSecretRef":{"name":"hashed","key":"password"}}}`)
 		assert.False(t, m.eventually("pump", "from-hash").ack.SessionPresent)
 	})
@@ -250,7 +250,7 @@ func TestTheCommandFollowsMQTTClientResources(t *testing.T) {
 		status, body = m.call(http.MethodDelete, "/v1/clients/sensor", "")
 		assert.Equal(t, http.StatusConflict, status, body)
 		m.define("from-api", passwordClient("pw", "#"))
-		m.accepted(login("from-api", "from-api", "pw"))
+		m.accepted(signIn("from-api", "from-api", "pw"))
 	})
 }
 
@@ -261,14 +261,14 @@ func TestUnreadableSecretsDoNotHoldUpOtherChanges(t *testing.T) {
 	k.kubectl("", "delete", "rolebinding", "natsmqtt5-secrets", "-n", "default")
 	k.define("sensor", `{"password":{"hash":"`+hashOf(t, "pw")+`"}}`)
 	m := startManaged(t, startNATS(t), k.flags()...)
-	c := m.accepted(login("sensor", "sensor", "pw"))
+	c := m.accepted(signIn("sensor", "sensor", "pw"))
 
 	k.define("meter", `{"password":{"secretRef":{"name":"meter-password","key":"password"}}}`)
 	k.ready("meter", "False/BadPassword")
 	k.kubectl("", "delete", "mqttclient", "sensor", "-n", "default")
 
 	c.disconnected(t)
-	m.refused(login("sensor", "sensor", "pw"), codeBadLogin)
+	m.refused(signIn("sensor", "sensor", "pw"), codeBadLogin)
 }
 
 // A resource deleted and created again while no broker was running is another
@@ -292,7 +292,7 @@ func TestARecreatedOrInvalidResourceInheritsNothing(t *testing.T) {
 	}
 	c := connect(first)
 	c.subscribe(t, "site/cmd")
-	_, err := dialTLS(t, first.mqtt, pool, &device, login("device-1", "", ""))
+	_, err := dialTLS(t, first.mqtt, pool, &device, signIn("device-1", "", ""))
 	require.Error(t, err, "an invalid definition turns its certificate away")
 	require.NoError(t, c.Disconnect(&paho.Disconnect{}))
 	first.stop()
@@ -335,6 +335,6 @@ func TestTheCommandTakesClientsFromKubernetesAlone(t *testing.T) {
 		_ = c.Close()
 		return true
 	}, 15*time.Second, 50*time.Millisecond, logs.String())
-	m.accepted(login("sensor", "sensor", "pw"))
-	m.refused(login("anyone", "", ""), codeNotAuthorized)
+	m.accepted(signIn("sensor", "sensor", "pw"))
+	m.refused(signIn("anyone", "", ""), codeNotAuthorized)
 }

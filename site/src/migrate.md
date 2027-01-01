@@ -1,0 +1,132 @@
+## What this covers
+
+Moving the MQTT clients of a `nats-server` with an `mqtt {}` block to natsmqtt5, without changing the clients: they keep their address, credentials, Client Identifiers and topics. natsmqtt5 runs against the same NATS server, so NATS applications stay where they are.
+
+`-import-nats-mqtt` is on `main` and the `:main` image, and in the first release after v1.7.0.
+
+The tests behind this page run `nats-server` v2.15.3 with its MQTT listener, connect Eclipse Paho for Go (MQTT 3.1.1) to a fixed address, and repoint that address: [migration_test.go](https://github.com/taumatix/natsmqtt5/blob/main/cmd/natsmqtt5/migration_test.go) and [migration_config_test.go](https://github.com/taumatix/natsmqtt5/blob/main/cmd/natsmqtt5/migration_config_test.go). A single NATS server only: **clusters, leafnodes, gateways and JetStream domains have not been tried.**
+
+## Can you move without touching a client?
+
+**Yes**, if the clients authenticate with nothing, with user and password, or with a client certificate, in one NATS account.
+
+**Not today** if any of these is true:
+
+| You use | Why |
+|---|---|
+| JWT, NKey or auth callout for MQTT clients | natsmqtt5 authenticates with a password file or client certificates |
+| An MQTT token (`mqtt { authorization { token } }`) | the same, unless every client sends a User Name you can list |
+| `no_auth_user` beside real users | natsmqtt5 has no anonymous identity once authentication is on |
+| Several accounts behind one address | one natsmqtt5 serves one account; each account needs its own address |
+| Client Identifiers over 128 bytes with Clean Session 0 | natsmqtt5 caps them when sessions are persistent |
+| Sparkplug B certificates (`$sparkplug/certificates/...`) | natsmqtt5 does not create them or restamp NDEATH (from source, no test) |
+| `deny` permissions | rules files only grant |
+
+## Steps
+
+### 1. Give the clients an address you can move
+
+The DNS name your clients use for MQTT is what you will repoint. **If NATS clients use the same name, do not move the name**: either run natsmqtt5 on the same host, on port 1883, once the `mqtt` block is gone (no DNS change at all), or move only port 1883 with a load balancer, Kubernetes Service or port forward. Lower the record's TTL a day ahead.
+
+Serve the same TLS certificate (`-tls-cert`, `-tls-key`) on the same name, so clients trust it as before.
+
+MQTT over WebSocket shares `nats-server`'s WebSocket port with NATS WebSocket clients. If you have both, route the path `/mqtt` to natsmqtt5 in a reverse proxy instead of moving the port.
+
+### 2. Translate the configuration
+
+Always:
+
+```
+-subject-prefix ""            # topic a/b stays the subject a.b
+-persistent-sessions          # off by default; nats-server's sessions survive restarts
+-max-session-expiry 720h      # the default is 1h; nats-server keeps a session for ever
+-offline-queue-max-age 720h   # the default is 24h; nats-server has no age limit
+```
+
+Then, for what you have:
+
+| nats-server | natsmqtt5 |
+|---|---|
+| `mqtt { port: 1883 }` | `-listen :1883` |
+| `mqtt { tls {...} }` | `-tls-cert`, `-tls-key`. If you set `min_version`, `cipher_suites` or `curve_preferences`, see [Old clients](/security/#old-clients-that-cannot-be-updated) |
+| `tls { verify_and_map: true }` | `-tls-client-ca`. The identity is the Common Name, else the first DNS name; nats-server matches email, DNS name, URI, then subject. **nats-server refuses a certificate that maps to no user; natsmqtt5 accepts any certificate the CA signed**, so add `-auth-rules-file` |
+| `users` with passwords | `-auth-password-file`, one `user:bcrypt-hash` line each. A bcrypt hash from the NATS configuration works as it is; hash plain-text passwords with `htpasswd -nB user` |
+| any of the above | `-auth-any-client-id`, since `nats-server` does not tie a Client Identifier to a user |
+| `permissions { publish/subscribe { allow } }` | `-auth-rules-file`: subject `plant.*.temp` is `plant/+/temp`, `plant.>` is `plant/#` (which also covers `plant` itself) |
+| `websocket {}` | `-ws-listen`, and `-ws-origin '*'` or your origins: `nats-server` accepts any browser origin by default, natsmqtt5 only its own host. The path is `/mqtt`; `nats-server` accepts any path ending in `/mqtt`, so set `-ws-path` if yours is longer |
+| topics containing `*`, `>`, space or tab | `-escape-nats-wildcards`. NATS applications see `*` as `/s`, `>` as `/g`, a space as `/p` |
+| topics starting with `$` | `-allow-dollar-topics '$app,$data'`, naming each first level |
+| `max_ack_pending` | `-receive-maximum` (both default to 1024) |
+| `reject_qos2_publish` | `-max-qos 1` is the nearest |
+| `stream_replicas: 3` | `-replicas 3` |
+
+natsmqtt5's own NATS user needs the permissions in [Security](/security/), and for the import also the JetStream API on the `$MQTT_*` streams.
+
+### 3. Update NATS applications
+
+| An application that | did this with nats-server | does this with natsmqtt5 |
+|---|---|---|
+| subscribes to MQTT topics | `a.b` | `a.b`, unchanged |
+| publishes to MQTT clients at QoS 0 | plain publish | unchanged |
+| reads the publisher's QoS | header `Nmqtt-Pub` | header `Mqtt5-Qos` |
+| publishes at QoS 1 or 2 | into `$MQTT.msgs.a.b` with `Nmqtt-Pub` | publish `a.b` with header `Mqtt5-Qos: 1` |
+| sets a retained message | into `$MQTT.rmsgs.a.b` | request `$ingest.a.b` with header `Mqtt5-Retain: 1`, broker run with `-nats-ingest` |
+| counts MQTT clients in `/connz` | `mqtt_client` | `/metrics` on `-health-listen` |
+
+A plain subscriber sees a message published with `Mqtt5-Qos` 1 or 2 twice; the second copy has `Mqtt5-Msg-Id`.
+
+### 4. Rehearse
+
+Start natsmqtt5 beside `nats-server` on another port **with another `-stream-prefix`** (say `REHEARSAL`), and connect a test client. Delete the `REHEARSAL` streams and buckets before step 5: they hold the subjects the real ones need. Rehearsing with the real `-stream-prefix` would leave sessions and retained messages that the import then leaves as they are.
+
+### 5. Cut over
+
+Clients are without a broker from step 1 until step 3 finishes. Plan for the restart plus the import, which reads each queued message one at a time.
+
+1. Remove the `mqtt {}` block and restart `nats-server` (the block cannot be reloaded). In a cluster, do every server before going on.
+2. Import, once:
+
+   ```sh
+   natsmqtt5 -nats nats://your-nats:4222 -subject-prefix "" \
+     -persistent-sessions -max-session-expiry 720h -offline-queue-max-age 720h \
+     -import-nats-mqtt
+   ```
+
+   It exits after logging `retained=… sessions=… queued_messages=… skipped=…`, with one `not imported` line per thing it left behind. Pass the same `-stream-prefix`, `-replicas`, `-storage`, `-escape-nats-wildcards` and `-allow-dollar-topics` you will serve with. If it fails, fix the cause and run it again before starting the broker.
+3. Start natsmqtt5 without `-import-nats-mqtt`.
+4. Point the name at it. Clients reconnect on their own. One that resolves the name only at start-up has to be restarted.
+
+## What the import carries over
+
+It only reads `nats-server`'s streams.
+
+| State | Result |
+|---|---|
+| Retained messages, with their QoS | Copied. Cleared topics stay cleared |
+| Sessions of Clean Session 0 clients, with their subscriptions | Copied: the client gets Session Present 1 and does not need to subscribe again |
+| QoS 1 and 2 messages not yet acknowledged | Delivered when the client reconnects. One that was in flight at the restart arrives again, without the DUP flag (from source, no test) |
+| A QoS 2 publish from a client that had not finished its handshake | **Lost** (from source, no test). Stop publishers first if that matters |
+| Will Messages | Not stored by `nats-server`; each client's next CONNECT sets its Will again |
+| Clean Session 1 sessions | Nothing to copy |
+
+## What behaves differently afterwards
+
+| | nats-server | natsmqtt5 |
+|---|---|---|
+| Unacknowledged QoS 1 on a live connection | resent after `ack_wait` (30s) | resent when the client reconnects, as MQTT requires |
+| `$share/group/filter` | an ordinary topic name | a shared subscription |
+| Sessions | kept for ever | dropped `-max-session-expiry` after disconnecting |
+| Queued messages | kept until acknowledged | dropped after `-offline-queue-max-age` |
+| MQTT 5 | refused | accepted |
+
+Live publish and subscribe at QoS 0, 1 and 2, Will Messages, a user's denied subscription (SUBACK `0x80`), TLS and WebSocket behave the same in the tests.
+
+## Running both at once
+
+The two can serve one NATS server, and messages cross between them **at QoS 0**, so a client still on `nats-server` does not get QoS 1 from a publisher on natsmqtt5, and an offline session on either side misses the other's messages. Sessions and retained messages are not shared. This is why the steps above switch `nats-server`'s listener off before the import instead of draining clients over one DNS TTL.
+
+## Going back
+
+Restore the `mqtt {}` block, restart, and point the name back. `nats-server` still has what it had at the cutover. Subscriptions and retained messages changed on natsmqtt5 are not copied back, and messages queued at the cutover are delivered again.
+
+When you are sure, delete the old data: `nats stream rm '$MQTT_sess'`, and the same for `$MQTT_msgs`, `$MQTT_rmsgs`, `$MQTT_out` and `$MQTT_qos2in`.

@@ -64,11 +64,7 @@ Topics starting with `$` are refused too, unless `-restrict-dollar-topics=false`
 
 ## Moving from nats-server's MQTT support
 
-With `-no-subject-prefix`, a topic is the same NATS subject in both brokers, so plain NATS clients and MQTT clients keep meeting on the names they use today. The stored data does not move.
-
-**Retained messages.** nats-server keeps them in the stream `$MQTT_rmsgs`, natsmqtt5 in `MQTT5_retained`. Neither reads the other's. To carry them over, publish each one again to natsmqtt5 with the retain flag.
-
-**Sessions and queued messages.** nats-server uses `$MQTT_sess`, `$MQTT_msgs` and `$MQTT_out`; natsmqtt5 uses `KV_MQTT5_sessions`, `MQTT5_queue` and its other `MQTT5` assets (see [Operate](/operate/#jetstream-storage)). A client that reconnects with the same Client Identifier gets a new session (Session Present 0). The two can run against one NATS server at the same time: a test runs nats-server v2.15.3's MQTT listener and natsmqtt5 on one account, with the same Client Identifier on both, and each keeps its own session and its own retained messages.
+With `-no-subject-prefix`, a topic is the same NATS subject in both brokers, so plain NATS clients and MQTT clients keep meeting on the names they use today. The steps, the import of retained messages, sessions and queued messages, and what cannot move are on [Migrate from nats-server](/migrate/).
 
 **`$` topics.** nats-server accepts any topic and carries `$app/x` as the subject `$app.x`. natsmqtt5 refuses topics that start with `$` when there is no prefix, because those subjects are NATS's own. List the levels your clients use:
 

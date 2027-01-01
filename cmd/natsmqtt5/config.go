@@ -45,6 +45,8 @@ type config struct {
 	authRules *rules.Rules
 	// dynamic is the client definitions that change at run time, nil without a source of them.
 	dynamic *dynamicClients
+	// importNATS makes the command copy nats-server's MQTT state and exit.
+	importNATS bool
 }
 
 // parseConfig resolves the command line against the environment. An explicit
@@ -130,6 +132,14 @@ func parseConfig(args []string, getenv func(string) string, stderr io.Writer) (*
 	kubeServer := fs.String("kube-api-server", "", "URL of the Kubernetes API server, to run outside a cluster; the Pod's by default")
 	kubeToken := fs.String("kube-token-file", "", "path to the token for -kube-api-server, read at each request; the Pod's service account token by default")
 	kubeCA := fs.String("kube-ca-file", "", "path to the PEM CA of -kube-api-server; the Pod's by default")
+
+	importNATS := fs.Bool("import-nats-mqtt", false, "copy the retained messages, persistent sessions and unacknowledged messages that nats-server's own MQTT support stored, then exit without serving; run it once, with that listener off and no natsmqtt5 broker running yet (needs -persistent-sessions and -max-session-expiry; see https://natsmqtt5.taumatix.dev/migrate/)")
+
+	// What a handshake on the MQTT and WebSocket listeners accepts, for devices that cannot be updated.
+	tlsMinVersion := fs.String("tls-min-version", "", "lowest TLS version the listeners accept: 1.0, 1.1, 1.2 or 1.3; empty means 1.2 (needs -tls-cert)")
+	tlsCipherSuites := fs.String("tls-cipher-suites", "", "comma-separated cipher suites for TLS 1.0 to 1.2, by Go's names, replacing the default list (the word default stands for that list); TLS 1.3 suites cannot be chosen (needs -tls-cert)")
+	tlsInsecureSuites := fs.Bool("tls-allow-insecure-cipher-suites", false, "let -tls-cipher-suites name suites Go lists as insecure, such as RSA key exchange and 3DES")
+	tlsCurveList := fs.String("tls-curves", "", "comma-separated key exchange curves (CurveP256, CurveP384, CurveP521, X25519, X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024), replacing the default list (needs -tls-cert)")
 
 	// Revocation of client certificates.
 	tlsClientCRL := fs.String("tls-client-crl", "", "comma-separated paths of PEM or DER CRLs (needs -tls-client-ca); a client certificate listed in one is refused at the handshake, and so is one whose issuer has no CRL here. Each CRL must be signed by a CA in -tls-client-ca. Re-read on SIGHUP")
@@ -220,10 +230,29 @@ func parseConfig(args []string, getenv func(string) string, stderr io.Writer) (*
 	if *tlsClientOCSPTimeout < 0 {
 		return nil, fmt.Errorf("-tls-client-ocsp-timeout must not be negative, got %s", *tlsClientOCSPTimeout)
 	}
+	if *importNATS {
+		// An imported session expires as a disconnected one does, so the default of an hour
+		// would discard it before a device that sleeps longer came back.
+		if !*persistSess || *maxSessionExp == 0 {
+			return nil, errors.New("-import-nats-mqtt needs -persistent-sessions and -max-session-expiry: " +
+				"nats-server keeps a session for ever, so say how long natsmqtt5 should (the brokers you serve with need the same)")
+		}
+		if *noRetained || *noOffline {
+			return nil, errors.New("-import-nats-mqtt needs retained messages and the offline queue")
+		}
+	}
+	if *tlsCert == "" && (*tlsMinVersion != "" || *tlsCipherSuites != "" || *tlsInsecureSuites || *tlsCurveList != "") {
+		return nil, errors.New("-tls-min-version, -tls-cipher-suites, -tls-allow-insecure-cipher-suites and -tls-curves need -tls-cert and -tls-key")
+	}
+	policy, err := parseTLSPolicy(*tlsMinVersion, *tlsCipherSuites, *tlsInsecureSuites, *tlsCurveList)
+	if err != nil {
+		return nil, err
+	}
 	live := &liveFiles{
 		certPath: *tlsCert, keyPath: *tlsKey, clientCAPath: *tlsClientCA,
 		crlPaths: splitList(*tlsClientCRL), passwordPath: *authPasswords,
 		allowStaleCRL: *tlsClientCRLStale == "allow",
+		policy:        policy,
 	}
 	if *tlsClientOCSP {
 		live.ocsp = &revocation.OCSP{SoftFail: *tlsClientOCSPSoftFail, Timeout: *tlsClientOCSPTimeout}
@@ -390,6 +419,10 @@ func parseConfig(args []string, getenv func(string) string, stderr io.Writer) (*
 		healthListen: *healthListen,
 		tls:          tlsConfig,
 		authRules:    authRules,
+		importNATS:   *importNATS,
+	}
+	if cfg.importNATS {
+		cfg.broker.Listen = "127.0.0.1:0" // the broker binds one; the import serves nobody
 	}
 	// Set only when there is one: a nil *Authenticator stored in the interface field is not a nil
 	// interface, and the broker would call it.
