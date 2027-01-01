@@ -12,7 +12,7 @@ Usage of natsmqtt5:
   -allow-dollar-topics string
     	comma-separated first levels starting with $ (such as $app,$data) that a broker with no subject prefix admits, as nats-server's MQTT support admits every $ topic; they are exempt from -restrict-dollar-topics, and # and + subscriptions still do not match them. NATS's own levels ($JS, $KV, $SYS, $MQTT, ...) and the broker's ($retained, $queue, $ingest) cannot be listed. Needs -no-subject-prefix
   -auth-allow-undefined-certificates
-    	with -admin-listen, still accept a -tls-client-ca certificate that no client definition names; by default only a defined certificate client connects
+    	with -admin-listen or -clients-kubernetes, still accept a -tls-client-ca certificate that no client definition names; by default only a defined certificate client connects
   -auth-any-client-id
     	let an authenticated client use any Client Identifier; by default it must be the client's identity or start with the identity and a '-', since a session belongs to its identifier and another client that takes it over gets its subscriptions and queued messages
   -auth-password-file string
@@ -21,6 +21,8 @@ Usage of natsmqtt5:
     	path to a rules file saying which topics each identity may publish to and subscribe to, and which Client Identifiers it may use (see the README, "Authorizing clients"); with it, anything not granted is denied; needs -auth-password-file or -tls-client-ca
   -away-buffer-messages int
     	with no offline queue, how many QoS 1 and 2 messages to hold in memory per session that is away (0 means 1000, negative holds none, at most 2048); a session that overflows is ended and its client told Session Present 0
+  -clients-kubernetes
+    	watch MQTTClient resources and apply them as client definitions; it turns authentication on, as -admin-listen does (see deploy/kubernetes)
   -close-behind-clients
     	with no offline queue, disconnect (0x97) a client that is 2048 messages behind instead of silently dropping its QoS 1 and 2 messages; its session is kept to resume unless more was lost than -away-buffer-messages holds
   -connect-timeout duration
@@ -39,6 +41,14 @@ Usage of natsmqtt5:
     	accept topics containing *, >, spaces and other whitespace by escaping them in the NATS subject (not readable by nats-server's own MQTT listener; choose before you have data)
   -health-listen string
     	address to serve /healthz and /metrics on (for example :8084): /healthz is 200 while connected to NATS, 503 while not, /metrics counts clients by protocol; empty serves none
+  -kube-api-server string
+    	URL of the Kubernetes API server, to run outside a cluster; the Pod's by default
+  -kube-ca-file string
+    	path to the PEM CA of -kube-api-server; the Pod's by default
+  -kube-namespace string
+    	namespace of the MQTTClient resources and their Secrets; the Pod's own by default
+  -kube-token-file string
+    	path to the token for -kube-api-server, read at each request; the Pod's service account token by default
   -listen string
     	address to accept MQTT connections on (default ":1883")
   -log-level string

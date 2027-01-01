@@ -6,6 +6,8 @@ natsmqtt5 is one program. Clients speak MQTT 5 to it, and it is a client of a NA
 cmd/natsmqtt5            flags, environment, TLS files, SIGHUP reload, signals; the passwords and client certificates (auth/credentials), the rules file (auth/rules)
   ├─ adminapi            the HTTP API for client definitions (-admin-listen)
   ├─ auth/clients        client definitions that change at run time, merged with the files; auth/clients/kvstore keeps the API's
+  ├─ kubeclients         client definitions from MQTTClient resources (-clients-kubernetes), over kube
+  │    └─ kube           the little of the Kubernetes API needed: a list-and-watch informer and a status patch
   └─ broker              the protocol engine: connections, sessions, delivery
        ├─ queue          offline queue stream, shared-subscription consumers and members
        ├─ sessionstore   session records, compare-and-swap claims, dead-broker sessions
@@ -43,7 +45,9 @@ An arrow points from a package to one it uses. Nothing points back up.
 
 | Package | May import (of this module) |
 |---|---|
-| `cmd/natsmqtt5` | `broker`, `adminapi`, `auth/clients`, `auth/clients/kvstore`, `auth/credentials`, `auth/revocation`, `auth/rules` |
+| `cmd/natsmqtt5` | `broker`, `adminapi`, `auth/clients`, `auth/clients/kvstore`, `auth/credentials`, `auth/revocation`, `auth/rules`, `kube`, `kubeclients` |
+| `kubeclients` | `auth/clients`, `kube` |
+| `kube` | none |
 | `adminapi` | `auth/clients`, `auth/clients/kvstore` |
 | `auth/clients` | `auth`, `auth/credentials`, `auth/rules`, `packet` |
 | `auth/clients/kvstore` | `auth/clients` |

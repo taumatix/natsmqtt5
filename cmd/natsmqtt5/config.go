@@ -12,6 +12,8 @@ import (
 	"github.com/taumatix/natsmqtt5/internal/domains/auth/revocation"
 	"github.com/taumatix/natsmqtt5/internal/domains/auth/rules"
 	"github.com/taumatix/natsmqtt5/internal/domains/broker"
+	"github.com/taumatix/natsmqtt5/internal/domains/kube"
+	"github.com/taumatix/natsmqtt5/internal/domains/kubeclients"
 	"io"
 	"log/slog"
 	"strings"
@@ -120,7 +122,14 @@ func parseConfig(args []string, getenv func(string) string, stderr io.Writer) (*
 	adminCert := fs.String("admin-tls-cert", "", "path to a PEM certificate chain for the admin API; required unless -admin-listen is a loopback address; re-read on SIGHUP")
 	adminKey := fs.String("admin-tls-key", "", "path to the PEM private key for -admin-tls-cert")
 	adminClientCA := fs.String("admin-client-ca", "", "path to PEM CA certificates; an API caller presenting a certificate one of them signed needs no token. Not the -tls-client-ca; re-read on SIGHUP")
-	allowUndefined := fs.Bool("auth-allow-undefined-certificates", false, "with -admin-listen, still accept a -tls-client-ca certificate that no client definition names; by default only a defined certificate client connects")
+	allowUndefined := fs.Bool("auth-allow-undefined-certificates", false, "with -admin-listen or -clients-kubernetes, still accept a -tls-client-ca certificate that no client definition names; by default only a defined certificate client connects")
+
+	// Client definitions from Kubernetes.
+	kubeOn := fs.Bool("clients-kubernetes", false, "watch MQTTClient resources and apply them as client definitions; it turns authentication on, as -admin-listen does (see deploy/kubernetes)")
+	kubeNamespace := fs.String("kube-namespace", "", "namespace of the MQTTClient resources and their Secrets; the Pod's own by default")
+	kubeServer := fs.String("kube-api-server", "", "URL of the Kubernetes API server, to run outside a cluster; the Pod's by default")
+	kubeToken := fs.String("kube-token-file", "", "path to the token for -kube-api-server, read at each request; the Pod's service account token by default")
+	kubeCA := fs.String("kube-ca-file", "", "path to the PEM CA of -kube-api-server; the Pod's by default")
 
 	// Revocation of client certificates.
 	tlsClientCRL := fs.String("tls-client-crl", "", "comma-separated paths of PEM or DER CRLs (needs -tls-client-ca); a client certificate listed in one is refused at the handshake, and so is one whose issuer has no CRL here. Each CRL must be signed by a CA in -tls-client-ca. Re-read on SIGHUP")
@@ -247,14 +256,35 @@ func parseConfig(args []string, getenv func(string) string, stderr io.Writer) (*
 	if err := checkAdmin(*adminListen, *adminToken, *adminCert, *adminKey, *adminClientCA, *tlsClientCA); err != nil {
 		return nil, err
 	}
+	var kubeSource *kubeclients.Source
+	if *kubeOn {
+		conf, err := kube.InCluster(kube.Config{Server: *kubeServer, TokenFile: *kubeToken, CAFile: *kubeCA}, getenv)
+		if err != nil {
+			return nil, fmt.Errorf("-clients-kubernetes: %w", err)
+		}
+		namespace := *kubeNamespace
+		if namespace == "" {
+			if namespace, err = kube.PodNamespace(); err != nil {
+				return nil, fmt.Errorf("-clients-kubernetes: set -kube-namespace outside a Pod: %w", err)
+			}
+		}
+		client, err := kube.New(conf)
+		if err != nil {
+			return nil, fmt.Errorf("-clients-kubernetes: %w", err)
+		}
+		kubeSource = &kubeclients.Source{Client: client, Namespace: namespace}
+	} else if *kubeNamespace != "" || *kubeServer != "" || *kubeToken != "" || *kubeCA != "" {
+		return nil, errors.New("the -kube flags need -clients-kubernetes")
+	}
 	var dynamic *dynamicClients
-	if *adminListen != "" {
+	if *adminListen != "" || kubeSource != nil {
 		static := clients.Static{Passwords: live.authn}
 		if authRules != nil {
 			static.Rules, static.ClientIDGrants = authRules, authRules.ClientIDGrants
 		}
 		dynamic = &dynamicClients{
 			registry:    clients.NewRegistry(static, *allowUndefined),
+			kubernetes:  kubeSource,
 			adminListen: *adminListen, tokenFile: *adminToken,
 			bucket: *streamPrefix + "_CLIENTS", storage: storageType, replicas: *replicas,
 		}
@@ -265,7 +295,7 @@ func parseConfig(args []string, getenv func(string) string, stderr io.Writer) (*
 			}
 		}
 	} else if *allowUndefined {
-		return nil, errors.New("-auth-allow-undefined-certificates needs -admin-listen")
+		return nil, errors.New("-auth-allow-undefined-certificates needs -admin-listen or -clients-kubernetes")
 	}
 
 	var natsOpts []nats.Option

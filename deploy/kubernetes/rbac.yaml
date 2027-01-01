@@ -1,0 +1,30 @@
+# What a broker started with -clients-kubernetes needs, in the namespace it watches.
+# Apply with: kubectl apply -n <namespace> -f rbac.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: natsmqtt5
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: natsmqtt5-clients
+rules:
+  - apiGroups: [natsmqtt5.taumatix.dev]
+    resources: [mqttclients]
+    verbs: [list, watch]
+  - apiGroups: [natsmqtt5.taumatix.dev]
+    resources: [mqttclients/status]
+    verbs: [patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: natsmqtt5-clients
+subjects:
+  - kind: ServiceAccount
+    name: natsmqtt5
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: natsmqtt5-clients

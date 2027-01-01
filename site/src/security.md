@@ -90,6 +90,8 @@ curl -H "Authorization: Bearer $(cat admin-token)" -X PUT localhost:8090/v1/clie
 
 The [README](https://github.com/taumatix/natsmqtt5#managing-clients-while-the-broker-runs) lists the fields, what each change does to connected clients, and what to protect in NATS.
 
+On Kubernetes, `-clients-kubernetes` takes the same definitions from `MQTTClient` resources and the Secrets they name. The [README](https://github.com/taumatix/natsmqtt5#clients-as-kubernetes-resources) has the CRD, the permissions and an example.
+
 ## TLS
 
 ```sh

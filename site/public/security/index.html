@@ -128,6 +128,7 @@ curl -H &quot;Authorization: Bearer $(cat admin-token)&quot; -X PUT localhost:80
   -d '{&quot;password&quot;: {&quot;value&quot;: &quot;change-me&quot;}, &quot;publish&quot;: [&quot;site/%u/#&quot;]}'
 </code></pre>
 <p>The <a href="https://github.com/taumatix/natsmqtt5#managing-clients-while-the-broker-runs">README</a> lists the fields, what each change does to connected clients, and what to protect in NATS.</p>
+<p>On Kubernetes, <code>-clients-kubernetes</code> takes the same definitions from <code>MQTTClient</code> resources and the Secrets they name. The <a href="https://github.com/taumatix/natsmqtt5#clients-as-kubernetes-resources">README</a> has the CRD, the permissions and an example.</p>
 <h2 id="tls">TLS</h2>
 <pre><code class="language-sh">natsmqtt5 -nats nats://localhost:4222 \
   -listen :8883 -ws-listen :8084 \

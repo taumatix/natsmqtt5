@@ -17,11 +17,14 @@ import (
 	"github.com/taumatix/natsmqtt5/internal/domains/auth/clients/kvstore"
 	"github.com/taumatix/natsmqtt5/internal/domains/auth/credentials"
 	"github.com/taumatix/natsmqtt5/internal/domains/broker"
+	"github.com/taumatix/natsmqtt5/internal/domains/kubeclients"
 )
 
 // dynamicClients is the client definitions that change while the broker runs.
 type dynamicClients struct {
 	registry *clients.Registry
+	// kubernetes watches MQTTClient resources, nil without -clients-kubernetes.
+	kubernetes *kubeclients.Source
 
 	// adminListen is the admin API's address, "" for none; adminTLS is its
 	// certificate and client CA, nil to serve plaintext.
@@ -109,6 +112,26 @@ func (d *dynamicClients) start(ctx context.Context, brk *broker.Broker, logger *
 			cancel()
 		}
 	}()
+
+	if k := d.kubernetes; k != nil {
+		k.Logger = logger
+		k.Apply = func(defs []clients.Client) map[string]string {
+			d.registry.Replace(clients.Kubernetes, defs)
+			rejected := map[string]string{}
+			for _, s := range d.registry.States() {
+				if s.Source == clients.Kubernetes && s.Rejected != "" {
+					rejected[s.Client.Name] = s.Rejected
+				}
+			}
+			return rejected
+		}
+		if err := k.Run(ctx); err != nil {
+			return nil, fmt.Errorf("-clients-kubernetes: %w", err)
+		}
+	}
+	if d.adminListen == "" {
+		return cancel, nil
+	}
 
 	js, err := jetstream.New(brk.NATS())
 	if err != nil {

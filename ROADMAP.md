@@ -402,7 +402,10 @@ twice (QoS 1 allows both).
 3. **Deleting a client while every broker is down leaves its session records. Blocked by:** nothing. Creating
    the name again through the API discards them; other ways of bringing it back (the bucket restored from a
    copy) do not. A generation number on the definition, stored in the record, would close it.
-4. **Password-file users stay connected when removed. Blocked by:** a decision. A defined client is disconnected;
+4. **`MQTTClient` resources from one namespace only. Blocked by:** real deployments. Watching several, or a
+   label selector so that two brokers of one namespace take different clients, is not there. The informer reads
+   the API server's CA once, at start.
+5. **Password-file users stay connected when removed. Blocked by:** a decision. A defined client is disconnected;
    a user taken out of `-auth-password-file` keeps its connection, as before. Making the file behave the same is a
    change of behaviour.
 

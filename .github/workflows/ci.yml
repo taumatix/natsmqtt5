@@ -158,6 +158,30 @@ jobs:
           left=$(docker ps -aq --filter name=natsmqtt5-ct-)
           if [ -n "$left" ]; then echo "containers left behind: $left" >&2; exit 1; fi
 
+  kubernetes:
+    # -clients-kubernetes against a real kube-apiserver and etcd, with the CRD and RBAC of
+    # deploy/kubernetes applied. The tests skip without the binaries, so smoke.sh fails the job
+    # if one did not run.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-go@v6
+        with:
+          go-version: 'stable'
+          check-latest: true
+
+      - name: Download kube-apiserver, etcd and kubectl
+        run: |
+          assets=$(go run sigs.k8s.io/controller-runtime/tools/setup-envtest@v0.25.3 use 1.34.x --bin-dir "$RUNNER_TEMP/envtest" -p path)
+          echo "NATSMQTT5_KUBE_ASSETS=$assets" >> "$GITHUB_ENV"
+
+      - name: Clients from MQTTClient resources
+        env:
+          SMOKE_PACKAGE: ./cmd/natsmqtt5
+        run: .github/scripts/smoke.sh TestTheCommandFollowsMQTTClientResources TestTheCommandTakesClientsFromKubernetesAlone
+
   paho:
     # The Eclipse Paho MQTT 5 interoperability suite (conformance/PAHO.md) against the broker over a
     # real socket. conformance/paho-expected.tsv holds each test's expected result in three broker
