@@ -2,7 +2,7 @@
 
 Moving the MQTT clients of a `nats-server` with an `mqtt {}` block to natsmqtt5, without changing the clients: they keep their address, credentials, Client Identifiers and topics. natsmqtt5 runs against the same NATS server, so NATS applications stay where they are.
 
-`-import-nats-mqtt` is on `main` and the `:main` image, and in the first release after v1.6.0.
+`-import-nats-mqtt` is on `main` and the `:main` image, and in the first release after v1.7.0.
 
 The tests behind this page run `nats-server` v2.15.3 with its MQTT listener, connect Eclipse Paho for Go (MQTT 3.1.1) to a fixed address, and repoint that address: [migration_test.go](https://github.com/taumatix/natsmqtt5/blob/main/cmd/natsmqtt5/migration_test.go) and [migration_config_test.go](https://github.com/taumatix/natsmqtt5/blob/main/cmd/natsmqtt5/migration_config_test.go). A single NATS server only: **clusters, leafnodes, gateways and JetStream domains have not been tried.**
 
