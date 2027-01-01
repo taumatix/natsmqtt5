@@ -150,8 +150,7 @@ type Options struct {
 	// and arbitrate ownership between themselves, so exactly one of them serves
 	// a given Client Identifier [MQTT-3.1.4-3].
 	//
-	// It needs JetStream, and it caps the Client Identifier at
-	// MaxPersistentClientIDLen bytes.
+	// It needs JetStream.
 	//
 	// A resumed session carries its subscription set, and the offline queue
 	// delivers what was published while it was away. Messages that were in

@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"crypto/tls"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -188,19 +189,33 @@ func TestMigrationWebSocket(t *testing.T) {
 	assert.Error(t, foreign.dial(), "without -ws-origin a page on another host is refused")
 }
 
-// A persistent natsmqtt5 caps the Client Identifier; nats-server does not.
-func TestMigrationLongClientIDIsNotSupportedWithPersistentSessions(t *testing.T) {
-	old := startOld(t)
-	id := strings.Repeat("x", 129)
-	newDevice(t, "tcp://"+old.mqtt, id).mustDial()
+// nats-server puts no length limit on a Client Identifier; MQTT's own is 65535 bytes. A
+// client with a long one moves with its session, and keeps it when natsmqtt5 restarts.
+func TestMigrationLongClientIDs(t *testing.T) {
+	for _, length := range []int{128, 129, 1000, 65535} {
+		t.Run(fmt.Sprint(length, " bytes"), func(t *testing.T) {
+			old := startOld(t)
+			id := strings.Repeat("x", length)
+			dev := newDevice(t, "tcp://"+old.mqtt, id, keepSession).mustDial()
+			dev.sub("long/#", 1)
+			dev.Disconnect(100)
+			newDevice(t, "tcp://"+old.mqtt, "publisher").mustDial().pub("long/1", 1, false, "queued")
 
-	addr, _ := startNew(t, old.ns.ClientURL(), served...)
-	d := newDevice(t, "tcp://"+addr, id, func(o *mqtt.ClientOptions) { o.SetAutoReconnect(false) })
-	assert.Error(t, d.dial())
-	newDevice(t, "tcp://"+addr, id[:128]).mustDial()
+			ns := old.disableMQTT(t)
+			logs := importState(t, ns.ClientURL())
+			assert.Contains(t, logs, "sessions=1 queued_messages=1 skipped=0")
+			addr, stop := startStoppableNew(t, ns.ClientURL(), served...)
+			moved := newDevice(t, "tcp://"+addr, id, keepSession, func(o *mqtt.ClientOptions) { o.SetAutoReconnect(false) }).mustDial()
+			moved.expect("queued")
+			moved.Disconnect(100)
+			stop()
 
-	stateless, _ := startNew(t, old.ns.ClientURL())
-	newDevice(t, "tcp://"+stateless, id).mustDial()
+			again, _ := startNew(t, ns.ClientURL(), served...)
+			back := newDevice(t, "tcp://"+again, id, keepSession).mustDial()
+			newDevice(t, "tcp://"+again, "after").mustDial().pub("long/2", 1, false, "after-a-restart")
+			back.expect("after-a-restart")
+		})
+	}
 }
 
 // What a NATS application sees of MQTT, and how it publishes to MQTT clients.

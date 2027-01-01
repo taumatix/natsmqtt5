@@ -238,9 +238,6 @@ func (c *conn) negotiate(ctx context.Context, cp *packet.Connect) error {
 		}
 	}
 
-	if err := c.checkClientID(clientID); err != nil {
-		return err
-	}
 	// A session this client may not inherit is ended as a Clean Start would.
 	cleanStart := cp.CleanStart
 	if ownSessionsOnly || instance != "" {
@@ -388,21 +385,6 @@ func (c *conn) negotiate(ctx context.Context, cp *packet.Connect) error {
 	}
 	c.fitConnack(ack)
 	return c.write(ack)
-}
-
-// checkClientID enforces the length limit persistence imposes. MQTT-5.0
-// §3.1.3.1 lets a server state which Client Identifiers it accepts and answer
-// 0x85 for the rest, which is a better outcome than accepting an identifier
-// whose session could never be stored.
-func (c *conn) checkClientID(clientID string) error {
-	if !c.broker.persistsSessions() || len(clientID) <= sessionstore.MaxPersistentClientIDLen {
-		return nil
-	}
-	c.refuse(packet.ClientIdentifierNotValid,
-		fmt.Sprintf("this broker stores sessions and accepts a Client Identifier of at most %d bytes",
-			sessionstore.MaxPersistentClientIDLen))
-	return fmt.Errorf("client identifier of %d bytes exceeds the %d this broker stores",
-		len(clientID), sessionstore.MaxPersistentClientIDLen)
 }
 
 // resumeSubscriptions makes a resumed session's subscription set live again.

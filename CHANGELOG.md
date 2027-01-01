@@ -19,6 +19,10 @@ honestly be reconstructed now.
 - **A QoS 2 subscriber is no longer sent a message twice when NATS hands the broker two copies of it.** A NATS cluster can do that while one of its servers restarts.
 - **`-import-nats-mqtt` asks again when a stream or consumer of nats-server's does not answer**, as on a cluster just after a restart, instead of failing.
 
+### Changed
+
+- **With `-persistent-sessions`, a Client Identifier may be as long as MQTT allows (65535 bytes)**, as with nats-server's MQTT support. It was refused with `0x85` over 128 bytes. Identifiers up to 128 bytes are stored as before. During a rolling upgrade a broker of v1.7.0 or earlier still refuses the longer ones.
+
 ### Added
 
 - **`-auth-nats` (`NATSMQTT5_AUTH_NATS`): the NATS server authenticates MQTT clients.** Users and passwords, tokens, bearer JWTs and `no_auth_user` work as they do with nats-server's own MQTT support, with no copy in the broker and no change to clients, and the user's permissions apply, `deny` included. A credential nats-server withdraws disconnects the client. Only users of the broker's account can connect, and a user with restricted permissions needs publish on `$SYS.REQ.USER.INFO` and subscribe on `_INBOX.>`.

@@ -20,7 +20,6 @@ Both ways are also tested on a three-server cluster with an MQTT listener on eve
 |---|---|
 | Several accounts behind one address | one natsmqtt5 serves one account; each account needs its own address |
 | Sparkplug B certificates (`$sparkplug/certificates/...`) | natsmqtt5 does not create them or restamp NDEATH (from source, no test) |
-| Client Identifiers over 128 bytes with Clean Session 0 | natsmqtt5 caps them when sessions are persistent |
 
 ## Keeping your authentication
 

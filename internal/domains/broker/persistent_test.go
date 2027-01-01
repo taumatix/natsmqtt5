@@ -3,7 +3,6 @@ package broker_test
 import (
 	"context"
 	"errors"
-	"strings"
 	"testing"
 	"time"
 
@@ -14,7 +13,6 @@ import (
 	"github.com/taumatix/natsmqtt5/internal/domains/auth"
 	"github.com/taumatix/natsmqtt5/internal/domains/broker"
 	"github.com/taumatix/natsmqtt5/internal/domains/packet"
-	"github.com/taumatix/natsmqtt5/internal/domains/sessionstore"
 )
 
 // These tests are about the one thing a broker cannot fake: a session that
@@ -401,41 +399,6 @@ func TestPersistentSessionWithAnAwkwardClientID(t *testing.T) {
 	pub, _ := connectClient(t, addrB, connectOpts("pub"))
 	pub.publish(&paho.Publish{Topic: "awkward/a", QoS: 1, Payload: []byte("ok")})
 	assert.Equal(t, "ok", second.expectMessage().Payload)
-}
-
-// A stored session is keyed by its Client Identifier, and a JetStream key is
-// part of a NATS subject, so the broker states a limit and refuses beyond it
-// rather than accepting a client whose session it could never write
-// (MQTT-5.0 §3.1.3.1).
-func TestPersistentSessionsCapTheClientIdentifier(t *testing.T) {
-	addr := startBroker(t, startNATS(t), persistent)
-
-	atTheLimit := strings.Repeat("x", sessionstore.MaxPersistentClientIDLen)
-	longest, connack := connectClient(t, addr, durableConnect(atTheLimit, 300))
-	assert.False(t, connack.SessionPresent)
-	// The subscription proves the identifier survived the trip to JetStream
-	// rather than merely being accepted at the door.
-	longest.subscribe(paho.SubscribeOptions{Topic: "limit/#", QoS: 1})
-
-	pub, _ := connectClient(t, addr, connectOpts("pub"))
-	pub.publish(&paho.Publish{Topic: "limit/a", QoS: 1, Payload: []byte("fits")})
-	assert.Equal(t, "fits", longest.expectMessage().Payload)
-
-	tooLong := strings.Repeat("x", sessionstore.MaxPersistentClientIDLen+1)
-	_, connack, err := tryConnect(t, addr, durableConnect(tooLong, 300))
-	require.Error(t, err, "an over-long Client Identifier must be refused")
-	require.NotNil(t, connack)
-	assert.Equal(t, byte(packet.ClientIdentifierNotValid), connack.ReasonCode)
-}
-
-// The limit only applies where it is needed: a broker that does not store
-// sessions never builds a key out of the identifier.
-func TestLongClientIdentifiersAreFineWithoutPersistence(t *testing.T) {
-	addr := startBroker(t, startNATS(t))
-
-	long := strings.Repeat("x", sessionstore.MaxPersistentClientIDLen+50)
-	_, connack := connectClient(t, addr, connectOpts(long))
-	assert.False(t, connack.SessionPresent)
 }
 
 // Persistence is opt-in, so a broker left at its defaults keeps the v0.1

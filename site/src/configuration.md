@@ -105,7 +105,7 @@ The command has no flag for these.
 | Maximum packet size | 64 MiB, or `-maximum-packet-size` after v1.3.0 |
 | Time allowed to send CONNECT | 10 s, or `-connect-timeout` after v1.3.0 |
 | Messages waiting in memory for one connection | 2048 |
-| Client Identifier with `-persistent-sessions` | 128 bytes |
+| Client Identifier | 65535 bytes, MQTT's own limit. With `-persistent-sessions`, v1.7.0 and earlier stop at 128. |
 | JetStream storage | file, 1 replica ([why this matters](/operate/#jetstream-storage)) |
 
 ## Startup errors

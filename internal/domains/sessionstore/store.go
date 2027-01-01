@@ -24,15 +24,6 @@ import (
 	"github.com/taumatix/natsmqtt5/internal/domains/packet"
 )
 
-// MaxPersistentClientIDLen caps the Client Identifier a broker with
-// Options.PersistentSessions accepts. The identifier is encoded into a
-// JetStream key-value key, and a key is part of a NATS subject, so it cannot be
-// the 65535 bytes MQTT permits. A longer one is refused with 0x85 (Client
-// Identifier not valid), which MQTT-5.0 §3.1.3.1 provides for: a server states
-// the identifiers it accepts, and 128 bytes is more than five times the 23 that
-// every MQTT server must accept.
-const MaxPersistentClientIDLen = 128
-
 const (
 	// SessionRecordVersion is written into every record. A broker reading a
 	// version it does not know refuses to resume the session rather than
