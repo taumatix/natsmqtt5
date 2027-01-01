@@ -29,6 +29,9 @@ const (
 	nmqttSessionStream  = "$MQTT_sess"
 	nmqttMessageStream  = "$MQTT_msgs"
 	nmqttMessageRoot    = "$MQTT.msgs."
+	nmqttHeldStream     = "$MQTT_qos2in"
+	nmqttHeldRoot       = "$MQTT.qos2.in."
+	nmqttSubjectHeader  = "Nmqtt-Subject"
 	nmqttFlagsHeader    = "Nmqtt-RFlags"
 	nmqttQoSHeader      = "Nmqtt-Pub"
 	// nmqttParentSuffix ends the key of the extra subscription nats-server makes on
@@ -69,6 +72,8 @@ type importedSession struct {
 	// nats-server's message stream it has not acknowledged.
 	filters []string
 	owed    map[uint64]bool
+	// heldFrom is the queue sequence of the first publish forwardHeld forwarded, 0 without one.
+	heldFrom uint64
 }
 
 // ImportNATSMQTT copies what nats-server's own MQTT support stored in this
@@ -219,6 +224,9 @@ func (b *Broker) importSessions(ctx context.Context, q *queue.Queue, res *Import
 		copies[seq] = d
 		res.Queued++
 	}
+	if err := b.forwardHeld(ctx, q, sessions, res); err != nil {
+		return err
+	}
 	last, err := q.LastSeq(ctx)
 	if err != nil {
 		return err
@@ -229,6 +237,61 @@ func (b *Broker) importSessions(ctx context.Context, q *queue.Queue, res *Import
 		}
 	}
 	return nil
+}
+
+// forwardHeld delivers the QoS 2 publishes nats-server had received and was waiting
+// to have released ($MQTT_qos2in), for the sessions being imported, and records each
+// Packet Identifier as received. natsmqtt5 forwards a QoS 2 message when its PUBLISH
+// arrives, which MQTT allows (3.1.1 section 4.3.3), so this leaves the session as if it
+// had received it: the client's PUBREL is answered, and a PUBLISH sent again is not
+// forwarded twice.
+func (b *Broker) forwardHeld(ctx context.Context, q *queue.Queue, sessions []*importedSession, res *ImportResult) error {
+	byID := make(map[string]*importedSession, len(sessions))
+	for _, s := range sessions {
+		byID[s.rec.ClientID] = s
+	}
+	return b.lastMessages(ctx, nmqttHeldStream, func(m *jetstream.RawStreamMsg) error {
+		// $MQTT.qos2.in.<client id>.<packet identifier>; a client id has no ".".
+		clientID, id, _ := strings.Cut(strings.TrimPrefix(m.Subject, nmqttHeldRoot), ".")
+		pi, err := strconv.ParseUint(id, 10, 16)
+		s := byID[clientID]
+		if err != nil || s == nil {
+			return nil // a session that is not kept, or was imported before
+		}
+		// "2" and then the PUBLISH flags as one hex digit; RETAIN is the low bit.
+		h := m.Header.Get(nmqttQoSHeader)
+		retain := len(h) > 1 && strings.IndexByte("13579bdf", h[1]) >= 0
+		name := b.codec.SubjectToName(m.Header.Get(nmqttSubjectHeader))
+		subject, err := b.codec.NameToSubject(name)
+		if err != nil {
+			res.skip("session %q, unreleased QoS 2 publish on %q: %v", clientID, name, err)
+			return nil
+		}
+		p := &packet.Publish{Topic: name, Payload: m.Data, QoS: packet.QoS2, Retain: retain}
+		msgID := "nats-mqtt-qos2-" + strconv.FormatUint(m.Sequence, 10)
+		if retain {
+			if err := b.retain.Put(ctx, subject, clientID, msgID, p); err != nil {
+				return fmt.Errorf("storing the retained message on %q: %w", name, err)
+			}
+		}
+		msg := natsmsg.Encode(q.LiveSubject(subject), clientID, p)
+		copied, err := b.keepImported(ctx, q, subject, msgID, msg)
+		if err != nil {
+			return fmt.Errorf("queueing the message on %q: %w", name, err)
+		}
+		if err := b.nc.PublishMsg(msg); err != nil {
+			return fmt.Errorf("publishing on %q: %w", name, err)
+		}
+		s.rec.ReceivedQoS2 = append(s.rec.ReceivedQoS2, uint16(pi))
+		res.Queued++
+		// Nobody has had it: every session's replay has to start at or before it.
+		for _, each := range sessions {
+			if each.heldFrom == 0 {
+				each.heldFrom = copied.Seq
+			}
+		}
+		return b.nc.FlushWithContext(ctx)
+	})
 }
 
 // readSession turns one of nats-server's session records into ours and adds to
@@ -350,7 +413,11 @@ func (b *Broker) readOwed(ctx context.Context, cfg *nats.ConsumerConfig, owed ma
 // queueImported stores one message in the offline queue.
 func (b *Broker) queueImported(ctx context.Context, q *queue.Queue, seq uint64, name, subject string, m nmqttQueued) (sessionstore.Delivered, error) {
 	msg := natsmsg.Encode(q.LiveSubject(subject), "", &packet.Publish{Topic: name, Payload: m.data, QoS: m.qos})
-	id := "nats-mqtt-" + strconv.FormatUint(seq, 10)
+	return b.keepImported(ctx, q, subject, "nats-mqtt-"+strconv.FormatUint(seq, 10), msg)
+}
+
+// keepImported stores msg's queue copy under id, which also marks the live copy.
+func (b *Broker) keepImported(ctx context.Context, q *queue.Queue, subject, id string, msg *nats.Msg) (sessionstore.Delivered, error) {
 	msg.Header.Set(natsmsg.HeaderMsgID, id)
 	msg.Header.Set(jetstream.MsgIDHeader, id)
 	if err := q.Keep(ctx, b.js, subject, msg); err != nil {
@@ -368,6 +435,9 @@ func (b *Broker) createImported(ctx context.Context, s *importedSession, order [
 	rec := s.rec
 	rec.AwayAt = time.Now()
 	rec.AwayFromSeq = last + 1
+	if s.heldFrom != 0 {
+		rec.AwayFromSeq = s.heldFrom
+	}
 	for seq := range s.owed {
 		if c, ok := copies[seq]; ok && c.Seq < rec.AwayFromSeq {
 			rec.AwayFromSeq = c.Seq

@@ -21,10 +21,10 @@ The second goal, beside conformance: as many deployments as possible move from n
 repointing a name, with their clients unchanged. `site/src/migrate.md` lists what moves and
 `cmd/natsmqtt5/migration*_test.go` proves it. No MUST entry is open, so these come next, most deployments first.
 
-## A token or anonymous identity
+## One token for every client
 
-**Blocked by:** nothing. nats-server's `no_auth_user` and MQTT `token` have no equivalent, so a deployment that lets
-some clients in without credentials, or authenticates all of them with one token, cannot move.
+**Blocked by:** nothing. nats-server's MQTT `token` (the password, under any user name) has no equivalent, so a
+deployment that authenticates all its clients with one token cannot move.
 
 ## JWT and NKey users, and auth callout
 
@@ -44,8 +44,8 @@ clients still on nats-server.
 
 ## Smaller gaps
 
-**Blocked by:** real deployments. Sparkplug B certificate topics; a QoS 2 publish a client had not released at the
-cut-over (`$MQTT_qos2in`) is lost; `deny` permissions; the import holds the whole backlog in memory.
+**Blocked by:** real deployments. Sparkplug B certificate topics; `deny` permissions;
+the import holds the whole backlog in memory.
 
 # Tier 1: MUST statements a conforming client hits in normal use
 

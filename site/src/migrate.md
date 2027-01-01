@@ -14,9 +14,8 @@ The tests behind this page run `nats-server` v2.15.3 with its MQTT listener, con
 
 | You use | Why |
 |---|---|
-| JWT, NKey or auth callout for MQTT clients | natsmqtt5 authenticates with a password file or client certificates |
+| JWT, NKey or auth callout for MQTT clients | natsmqtt5 authenticates with passwords or client certificates |
 | An MQTT token (`mqtt { authorization { token } }`) | the same, unless every client sends a User Name you can list |
-| `no_auth_user` beside real users | natsmqtt5 has no anonymous identity once authentication is on |
 | Several accounts behind one address | one natsmqtt5 serves one account; each account needs its own address |
 | Client Identifiers over 128 bytes with Clean Session 0 | natsmqtt5 caps them when sessions are persistent |
 | Sparkplug B certificates (`$sparkplug/certificates/...`) | natsmqtt5 does not create them or restamp NDEATH (from source, no test) |
@@ -51,6 +50,7 @@ Then, for what you have:
 | `mqtt { tls {...} }` | `-tls-cert`, `-tls-key`. If you set `min_version`, `cipher_suites` or `curve_preferences`, see [Old clients](/security/#old-clients-that-cannot-be-updated) |
 | `tls { verify_and_map: true }` | `-tls-client-ca`. The identity is the Common Name, else the first DNS name; nats-server matches email, DNS name, URI, then subject. **nats-server refuses a certificate that maps to no user; natsmqtt5 accepts any certificate the CA signed**, so add `-auth-rules-file` |
 | `users` with passwords | `-auth-password-file`, one `user:bcrypt-hash` line each. A bcrypt hash from the NATS configuration works as it is; hash plain-text passwords with `htpasswd -nB user` |
+| `no_auth_user` | an anonymous client definition, through `-admin-listen` or an `MQTTClient` resource: `{"anonymous": true, "clientIds": {"any": true}, "publish": [...], "subscribe": [...]}` ([README](https://github.com/taumatix/natsmqtt5#managing-clients-while-the-broker-runs)) |
 | any of the above | `-auth-any-client-id`, since `nats-server` does not tie a Client Identifier to a user |
 | `permissions { publish/subscribe { allow } }` | `-auth-rules-file`: subject `plant.*.temp` is `plant/+/temp`, `plant.>` is `plant/#` (which also covers `plant` itself) |
 | `websocket {}` | `-ws-listen`, and `-ws-origin '*'` or your origins: `nats-server` accepts any browser origin by default, natsmqtt5 only its own host. The path is `/mqtt`; `nats-server` accepts any path ending in `/mqtt`, so set `-ws-path` if yours is longer |
@@ -105,7 +105,7 @@ It only reads `nats-server`'s streams.
 | Retained messages, with their QoS | Copied. Cleared topics stay cleared |
 | Sessions of Clean Session 0 clients, with their subscriptions | Copied: the client gets Session Present 1 and does not need to subscribe again |
 | QoS 1 and 2 messages not yet acknowledged | Delivered when the client reconnects. One that was in flight at the restart arrives again, without the DUP flag (from source, no test) |
-| A QoS 2 publish from a client that had not finished its handshake | **Lost** (from source, no test). Stop publishers first if that matters |
+| A QoS 2 publish still waiting for the client's PUBREL | Delivered by the import. When the client finishes the exchange, or sends the PUBLISH again, it is not delivered twice. A Clean Session 1 client's is dropped with its session |
 | Will Messages | Not stored by `nats-server`; each client's next CONNECT sets its Will again |
 | Clean Session 1 sessions | Nothing to copy |
 

@@ -137,6 +137,9 @@ func importState(t *testing.T, natsURL string, args ...string) string {
 	return logs.String()
 }
 
+// keepSession is Clean Session 0.
+func keepSession(o *mqtt.ClientOptions) { o.SetCleanSession(false) }
+
 // served is the flags the broker that takes over from an import runs with.
 var served = []string{"-persistent-sessions", "-max-session-expiry", "720h"}
 

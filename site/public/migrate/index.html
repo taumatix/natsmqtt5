@@ -78,15 +78,11 @@
 <tbody>
 <tr>
 <td>JWT, NKey or auth callout for MQTT clients</td>
-<td>natsmqtt5 authenticates with a password file or client certificates</td>
+<td>natsmqtt5 authenticates with passwords or client certificates</td>
 </tr>
 <tr>
 <td>An MQTT token (<code>mqtt { authorization { token } }</code>)</td>
 <td>the same, unless every client sends a User Name you can list</td>
-</tr>
-<tr>
-<td><code>no_auth_user</code> beside real users</td>
-<td>natsmqtt5 has no anonymous identity once authentication is on</td>
 </tr>
 <tr>
 <td>Several accounts behind one address</td>
@@ -142,6 +138,10 @@
 <tr>
 <td><code>users</code> with passwords</td>
 <td><code>-auth-password-file</code>, one <code>user:bcrypt-hash</code> line each. A bcrypt hash from the NATS configuration works as it is; hash plain-text passwords with <code>htpasswd -nB user</code></td>
+</tr>
+<tr>
+<td><code>no_auth_user</code></td>
+<td>an anonymous client definition, through <code>-admin-listen</code> or an <code>MQTTClient</code> resource: <code>{&quot;anonymous&quot;: true, &quot;clientIds&quot;: {&quot;any&quot;: true}, &quot;publish&quot;: [...], &quot;subscribe&quot;: [...]}</code> (<a href="https://github.com/taumatix/natsmqtt5#managing-clients-while-the-broker-runs">README</a>)</td>
 </tr>
 <tr>
 <td>any of the above</td>
@@ -267,8 +267,8 @@
 <td>Delivered when the client reconnects. One that was in flight at the restart arrives again, without the DUP flag (from source, no test)</td>
 </tr>
 <tr>
-<td>A QoS 2 publish from a client that had not finished its handshake</td>
-<td><strong>Lost</strong> (from source, no test). Stop publishers first if that matters</td>
+<td>A QoS 2 publish still waiting for the client's PUBREL</td>
+<td>Delivered by the import. When the client finishes the exchange, or sends the PUBLISH again, it is not delivered twice. A Clean Session 1 client's is dropped with its session</td>
 </tr>
 <tr>
 <td>Will Messages</td>

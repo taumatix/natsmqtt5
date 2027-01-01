@@ -67,21 +67,42 @@ func TestMigrationUsersAndPermissions(t *testing.T) {
 }
 
 // With users configured, nats-server's no_auth_user lets a client without credentials in.
-// natsmqtt5 has no such identity: once it authenticates anyone it authenticates everyone.
-func TestMigrationNoAuthUserIsNotSupported(t *testing.T) {
+// The same is an anonymous client definition in natsmqtt5, and an imported session of such a
+// client resumes under it.
+func TestMigrationNoAuthUser(t *testing.T) {
 	old := startOld(t, func(o *natsserver.Options) {
 		o.Users = []*natsserver.User{{Username: "anon", Password: "x"}}
 		o.NoAuthUser = "anon"
 	})
-	require.NoError(t, newDevice(t, "tcp://"+old.mqtt, "open").dial())
+	natsUser := []string{"-nats-user", "anon", "-nats-password", "x"}
+	dns := newDNSName(t, old.mqtt)
+	dev := newDevice(t, "tcp://"+dns.addr(), "open", keepSession).mustDial()
+	dev.sub("public/x", 1)
 
-	hash, err := bcrypt.GenerateFromPassword([]byte("x"), bcrypt.MinCost)
+	ns := old.disableMQTT(t)
+	importState(t, ns.ClientURL(), natsUser...)
+	token := filepath.Join(t.TempDir(), "token")
+	require.NoError(t, os.WriteFile(token, []byte("0123456789abcdef0123456789abcdef"), 0o600))
+	admin := freeAddr(t)
+	addr, _ := startNew(t, ns.ClientURL(), append(append(natsUser, served...), "-admin-listen", admin, "-admin-token-file", token)...)
+
+	req, err := http.NewRequest(http.MethodPut, "http://"+admin+"/v1/clients/guest",
+		strings.NewReader(`{"anonymous":true,"clientIds":{"any":true},"publish":["public/#"],"subscribe":["public/#"]}`))
 	require.NoError(t, err)
-	passwords := filepath.Join(t.TempDir(), "passwords")
-	require.NoError(t, os.WriteFile(passwords, []byte("anon:"+string(hash)+"\n"), 0o600))
-	addr, _ := startNew(t, old.ns.ClientURL(), "-nats-user", "anon", "-nats-password", "x", "-auth-password-file", passwords)
-	d := newDevice(t, "tcp://"+addr, "open", func(o *mqtt.ClientOptions) { o.SetAutoReconnect(false) })
-	assert.Error(t, d.dial())
+	req.Header.Set("Authorization", "Bearer 0123456789abcdef0123456789abcdef")
+	require.Eventually(t, func() bool {
+		res, err := http.DefaultClient.Do(req.Clone(context.Background()))
+		if err != nil {
+			return false
+		}
+		_ = res.Body.Close()
+		return res.StatusCode < 300
+	}, 10*time.Second, 100*time.Millisecond, "the definition is accepted")
+
+	moveDNS(dns, addr)
+	dev.waitReconnect(2)
+	dev.pub("public/x", 1, false, "without-credentials")
+	dev.expect("without-credentials")
 }
 
 // Without authentication on nats-server, a client's credentials are ignored on both.
