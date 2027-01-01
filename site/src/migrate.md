@@ -48,7 +48,7 @@ Then, for what you have:
 | nats-server | natsmqtt5 |
 |---|---|
 | `mqtt { port: 1883 }` | `-listen :1883` |
-| `mqtt { tls {...} }` | `-tls-cert`, `-tls-key` |
+| `mqtt { tls {...} }` | `-tls-cert`, `-tls-key`. If you set `min_version`, `cipher_suites` or `curve_preferences`, see [Old clients](/security/#old-clients-that-cannot-be-updated) |
 | `tls { verify_and_map: true }` | `-tls-client-ca`. The identity is the Common Name, else the first DNS name; nats-server matches email, DNS name, URI, then subject. **nats-server refuses a certificate that maps to no user; natsmqtt5 accepts any certificate the CA signed**, so add `-auth-rules-file` |
 | `users` with passwords | `-auth-password-file`, one `user:bcrypt-hash` line each. A bcrypt hash from the NATS configuration works as it is; hash plain-text passwords with `htpasswd -nB user` |
 | any of the above | `-auth-any-client-id`, since `nats-server` does not tie a Client Identifier to a user |

@@ -460,6 +460,21 @@ rules and removes the subscriptions and Wills they no longer grant without closi
    maximum QoS and retain flag; (e) a reload that removes an identity's rights leaves its connection open and
    its client is not told which filters it lost.
 
+## Weak TLS settings apply to every client on the listeners
+
+**Blocked by:** *a decision*.
+
+`-tls-min-version`, `-tls-cipher-suites` and `-tls-curves` (done 2027-01-01, `cmd/natsmqtt5/tlspolicy_test.go`) let
+an old device in, and they let every other client on those listeners negotiate the same weak settings. The suite is
+chosen before the broker has read the CONNECT, so the restriction has to come after the handshake: the listener
+accepts the weak setting, and CONNECT is refused when a client not named for it (by identity, Client Identifier or
+MQTT version) negotiated it. Where that is written down (`-auth-rules-file` or a file of its own) is the decision.
+Choosing at the handshake instead has only what the ClientHello carries (SNI, offered versions and suites) and the
+source address to go on.
+
+Also left: the broker does not say which suite and version each client negotiated, so an operator cannot tell when
+the last old device is gone and the setting can be removed.
+
 ## Splitting the engine
 
 **Blocked by:** a design.

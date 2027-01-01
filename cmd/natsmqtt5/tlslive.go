@@ -28,6 +28,7 @@ type liveFiles struct {
 	// certificate names. Neither changes after start-up.
 	allowStaleCRL bool
 	ocsp          *revocation.OCSP
+	policy        tlsPolicy
 
 	authn  *credentials.Authenticator // nil without a password file
 	logger *slog.Logger               // set by runContext before the first handshake
@@ -56,6 +57,7 @@ func (l *liveFiles) load() error {
 			return fmt.Errorf("-tls-cert/-tls-key: %w", err)
 		}
 		next = &tls.Config{Certificates: []tls.Certificate{pair}, MinVersion: tls.VersionTLS12}
+		l.policy.apply(next)
 	}
 	if l.clientCAPath != "" {
 		pool, cas, err := credentials.LoadClientCAs(l.clientCAPath)
