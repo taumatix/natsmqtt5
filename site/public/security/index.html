@@ -58,7 +58,7 @@
   </aside>
   <article class="content">
     <h1>Security</h1>
-    <nav class="toc" aria-label="On this page"><a href="#authenticating-clients">Authenticating clients</a><a href="#authorizing-clients">Authorizing clients</a><a href="#tls">TLS</a><a href="#reloading-the-files">Reloading the files</a><a href="#revoked-client-certificates">Revoked client certificates</a><a href="#nats-login-and-permissions">NATS login and permissions</a><a href="#who-else-can-read-and-write">Who else can read and write</a></nav>
+    <nav class="toc" aria-label="On this page"><a href="#authenticating-clients">Authenticating clients</a><a href="#authorizing-clients">Authorizing clients</a><a href="#tls">TLS</a><a href="#old-clients-that-cannot-be-updated">Old clients that cannot be updated</a><a href="#reloading-the-files">Reloading the files</a><a href="#revoked-client-certificates">Revoked client certificates</a><a href="#nats-login-and-permissions">NATS login and permissions</a><a href="#who-else-can-read-and-write">Who else can read and write</a></nav>
     <h2 id="authenticating-clients">Authenticating clients</h2>
 <p><strong>Without the flags below the broker accepts every client that can reach its listening ports.</strong> This applies to <code>-listen</code> and <code>-ws-listen</code>. The flags are new in v1.4.0; v1.3.0 and earlier cannot authenticate a client.</p>
 <p>One port can take passwords and client certificates together:</p>
@@ -123,7 +123,21 @@ identity *
   -listen :8883 -ws-listen :8084 \
   -tls-cert server.pem -tls-key server.key
 </code></pre>
-<p>Clients then connect with <code>mqtts://</code> on 8883 and <code>wss://</code> on 8084. TLS 1.2 is the minimum. One certificate serves both listeners, and a listener cannot be left in plain text while the other uses TLS. Send the process SIGHUP to rotate the certificate without a restart (<a href="#reloading-the-files">Reloading</a>; new in v1.5.0).</p>
+<p>Clients then connect with <code>mqtts://</code> on 8883 and <code>wss://</code> on 8084. TLS 1.2 is the minimum unless you lower it. One certificate serves both listeners, and a listener cannot be left in plain text while the other uses TLS. Send the process SIGHUP to rotate the certificate without a restart (<a href="#reloading-the-files">Reloading</a>; new in v1.5.0).</p>
+<h2 id="old-clients-that-cannot-be-updated">Old clients that cannot be updated</h2>
+<p>New in v1.7.0. A device that only speaks TLS 1.0 or 1.1, RSA key exchange or 3DES fails the handshake by default. <code>-tls-min-version</code>, <code>-tls-cipher-suites</code>, <code>-tls-allow-insecure-cipher-suites</code> and <code>-tls-curves</code> change what both listeners accept. For TLS 1.0 with RSA key exchange:</p>
+<pre><code class="language-sh">natsmqtt5 -tls-cert server.pem -tls-key server.key \
+  -tls-min-version 1.0 -tls-allow-insecure-cipher-suites \
+  -tls-cipher-suites default,TLS_RSA_WITH_AES_128_CBC_SHA
+</code></pre>
+<ul>
+<li><code>-tls-cipher-suites</code> replaces the default list; the word <code>default</code> in it stands for that list. It takes <a href="https://pkg.go.dev/crypto/tls#pkg-constants">Go's names</a>. TLS 1.3 suites cannot be chosen and stay on.</li>
+<li>A weak setting is open to every client on these listeners. A client that also offers a current suite is given the current one.</li>
+<li><code>TLS_RSA_*</code> and <code>TLS_ECDHE_RSA_*</code> suites need an RSA certificate; <code>TLS_ECDHE_ECDSA_*</code> need an ECDSA one.</li>
+<li>A TLS 1.2 client that offers only SHA-1 signatures, or no list of them, fails with <code>ECDHE</code> suites. Set <code>GODEBUG=tlssha1=1</code> in the broker's environment to accept it.</li>
+<li>SSLv3, finite-field DHE, CCM and PSK are not available. Put a TLS terminator in front for a client that needs one.</li>
+<li>nats-server's <code>cipher_suites</code>, <code>allow_insecure_cipher_suites</code>, <code>curve_preferences</code> and <code>min_version</code> map to these flags, with the same suite and curve names.</li>
+</ul>
 <h2 id="reloading-the-files">Reloading the files</h2>
 <p>New in v1.5.0. <code>kill -HUP &lt;pid&gt;</code> re-reads the server certificate and key, the client CA, the CRLs and the password file. New handshakes on both listeners use the new files, and connected clients stay connected. All files are parsed before any is installed: if one fails, the log has an error line starting <code>reload failed</code> and the broker keeps the old files. A user or CA that you remove cannot connect again, but a connection it already has stays up until it ends. Windows has no SIGHUP.</p>
 <h2 id="revoked-client-certificates">Revoked client certificates</h2>

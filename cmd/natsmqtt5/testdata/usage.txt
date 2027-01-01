@@ -101,8 +101,12 @@ Usage of natsmqtt5:
     	name prefix for the JetStream assets (default "MQTT5")
   -subject-prefix string
     	NATS subject prefix for MQTT traffic; an empty value (-subject-prefix "") means none, so topic a/b is the subject a.b, as nats-server's MQTT does. The default "mqtt" becomes none in v1.10; set it to keep it (default "mqtt")
+  -tls-allow-insecure-cipher-suites
+    	let -tls-cipher-suites name suites Go lists as insecure, such as RSA key exchange and 3DES
   -tls-cert string
     	path to a PEM certificate chain; with -tls-key, the MQTT listener and the -ws-listen one serve TLS (mqtts:// and wss://); re-read on SIGHUP
+  -tls-cipher-suites string
+    	comma-separated cipher suites for TLS 1.0 to 1.2, by Go's names, replacing the default list (the word default stands for that list); TLS 1.3 suites cannot be chosen (needs -tls-cert)
   -tls-client-ca string
     	path to PEM CA certificates; with -tls-cert, a client may present a certificate signed by one of them, and its Common Name is its identity. A client without a certificate still connects, so it can use -auth-password-file; with neither a certificate nor a password it is refused; re-read on SIGHUP
   -tls-client-crl string
@@ -115,8 +119,12 @@ Usage of natsmqtt5:
     	with -tls-client-ocsp, accept a certificate when no definite answer comes (no responder, unreachable, timeout, bad response); by default it is refused. A revoked answer always refuses
   -tls-client-ocsp-timeout duration
     	with -tls-client-ocsp, how long one request to a responder may take (default 5s)
+  -tls-curves string
+    	comma-separated key exchange curves (CurveP256, CurveP384, CurveP521, X25519, X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024), replacing the default list (needs -tls-cert)
   -tls-key string
     	path to the PEM private key for -tls-cert
+  -tls-min-version string
+    	lowest TLS version the listeners accept: 1.0, 1.1, 1.2 or 1.3; empty means 1.2 (needs -tls-cert)
   -topic-alias-maximum int
     	the highest Topic Alias the broker accepts from a client, advertised in CONNACK (0 to 65535); 0 turns inbound aliases off; unset means 64 (default -1)
   -version

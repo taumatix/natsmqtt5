@@ -143,6 +143,26 @@
 <td>PEM key for <code>-tls-cert</code></td>
 </tr>
 <tr>
+<td><code>-tls-min-version</code></td>
+<td><code>1.2</code></td>
+<td><code>1.0</code> to <code>1.3</code>.</td>
+</tr>
+<tr>
+<td><code>-tls-cipher-suites</code></td>
+<td></td>
+<td>Cipher suites for TLS 1.0 to 1.2, replacing Go's default list. See <a href="/security/#old-clients-that-cannot-be-updated">Old clients</a>.</td>
+</tr>
+<tr>
+<td><code>-tls-allow-insecure-cipher-suites</code></td>
+<td><code>false</code></td>
+<td>Needed to list a suite Go calls insecure.</td>
+</tr>
+<tr>
+<td><code>-tls-curves</code></td>
+<td></td>
+<td>Key exchange curves, replacing Go's default list.</td>
+</tr>
+<tr>
 <td><code>-tls-client-crl</code></td>
 <td></td>
 <td>Comma-separated PEM or DER CRLs; a listed client certificate is refused. Needs <code>-tls-client-ca</code>.</td>

@@ -82,6 +82,9 @@ func runContext(ctx context.Context, args []string, getenv func(string) string, 
 
 	if cfg.live != nil {
 		cfg.live.logger = cfg.broker.Logger
+		if cfg.tls != nil {
+			cfg.live.policy.warn(cfg.broker.Logger)
+		}
 	}
 	startCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	brk, err := broker.NewWithContext(startCtx, cfg.broker)

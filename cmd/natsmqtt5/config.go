@@ -111,6 +111,12 @@ func parseConfig(args []string, getenv func(string) string, stderr io.Writer) (*
 		showVersion     = fs.Bool("version", false, "print the version and exit")
 	)
 
+	// What a handshake on the MQTT and WebSocket listeners accepts, for devices that cannot be updated.
+	tlsMinVersion := fs.String("tls-min-version", "", "lowest TLS version the listeners accept: 1.0, 1.1, 1.2 or 1.3; empty means 1.2 (needs -tls-cert)")
+	tlsCipherSuites := fs.String("tls-cipher-suites", "", "comma-separated cipher suites for TLS 1.0 to 1.2, by Go's names, replacing the default list (the word default stands for that list); TLS 1.3 suites cannot be chosen (needs -tls-cert)")
+	tlsInsecureSuites := fs.Bool("tls-allow-insecure-cipher-suites", false, "let -tls-cipher-suites name suites Go lists as insecure, such as RSA key exchange and 3DES")
+	tlsCurveList := fs.String("tls-curves", "", "comma-separated key exchange curves (CurveP256, CurveP384, CurveP521, X25519, X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024), replacing the default list (needs -tls-cert)")
+
 	// Revocation of client certificates.
 	tlsClientCRL := fs.String("tls-client-crl", "", "comma-separated paths of PEM or DER CRLs (needs -tls-client-ca); a client certificate listed in one is refused at the handshake, and so is one whose issuer has no CRL here. Each CRL must be signed by a CA in -tls-client-ca. Re-read on SIGHUP")
 	tlsClientCRLStale := fs.String("tls-client-crl-stale", "fail", "what a CRL past its NextUpdate means: fail refuses client certificates it covers, allow accepts them")
@@ -200,10 +206,18 @@ func parseConfig(args []string, getenv func(string) string, stderr io.Writer) (*
 	if *tlsClientOCSPTimeout < 0 {
 		return nil, fmt.Errorf("-tls-client-ocsp-timeout must not be negative, got %s", *tlsClientOCSPTimeout)
 	}
+	if *tlsCert == "" && (*tlsMinVersion != "" || *tlsCipherSuites != "" || *tlsInsecureSuites || *tlsCurveList != "") {
+		return nil, errors.New("-tls-min-version, -tls-cipher-suites, -tls-allow-insecure-cipher-suites and -tls-curves need -tls-cert and -tls-key")
+	}
+	policy, err := parseTLSPolicy(*tlsMinVersion, *tlsCipherSuites, *tlsInsecureSuites, *tlsCurveList)
+	if err != nil {
+		return nil, err
+	}
 	live := &liveFiles{
 		certPath: *tlsCert, keyPath: *tlsKey, clientCAPath: *tlsClientCA,
 		crlPaths: splitList(*tlsClientCRL), passwordPath: *authPasswords,
 		allowStaleCRL: *tlsClientCRLStale == "allow",
+		policy:        policy,
 	}
 	if *tlsClientOCSP {
 		live.ocsp = &revocation.OCSP{SoftFail: *tlsClientOCSPSoftFail, Timeout: *tlsClientOCSPTimeout}

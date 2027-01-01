@@ -82,7 +82,24 @@ natsmqtt5 -nats nats://localhost:4222 \
   -tls-cert server.pem -tls-key server.key
 ```
 
-Clients then connect with `mqtts://` on 8883 and `wss://` on 8084. TLS 1.2 is the minimum. One certificate serves both listeners, and a listener cannot be left in plain text while the other uses TLS. Send the process SIGHUP to rotate the certificate without a restart ([Reloading](#reloading-the-files); new in v1.5.0).
+Clients then connect with `mqtts://` on 8883 and `wss://` on 8084. TLS 1.2 is the minimum unless you lower it. One certificate serves both listeners, and a listener cannot be left in plain text while the other uses TLS. Send the process SIGHUP to rotate the certificate without a restart ([Reloading](#reloading-the-files); new in v1.5.0).
+
+## Old clients that cannot be updated
+
+New in v1.7.0. A device that only speaks TLS 1.0 or 1.1, RSA key exchange or 3DES fails the handshake by default. `-tls-min-version`, `-tls-cipher-suites`, `-tls-allow-insecure-cipher-suites` and `-tls-curves` change what both listeners accept. For TLS 1.0 with RSA key exchange:
+
+```sh
+natsmqtt5 -tls-cert server.pem -tls-key server.key \
+  -tls-min-version 1.0 -tls-allow-insecure-cipher-suites \
+  -tls-cipher-suites default,TLS_RSA_WITH_AES_128_CBC_SHA
+```
+
+- `-tls-cipher-suites` replaces the default list; the word `default` in it stands for that list. It takes [Go's names](https://pkg.go.dev/crypto/tls#pkg-constants). TLS 1.3 suites cannot be chosen and stay on.
+- A weak setting is open to every client on these listeners. A client that also offers a current suite is given the current one.
+- `TLS_RSA_*` and `TLS_ECDHE_RSA_*` suites need an RSA certificate; `TLS_ECDHE_ECDSA_*` need an ECDSA one.
+- A TLS 1.2 client that offers only SHA-1 signatures, or no list of them, fails with `ECDHE` suites. Set `GODEBUG=tlssha1=1` in the broker's environment to accept it.
+- SSLv3, finite-field DHE, CCM and PSK are not available. Put a TLS terminator in front for a client that needs one.
+- nats-server's `cipher_suites`, `allow_insecure_cipher_suites`, `curve_preferences` and `min_version` map to these flags, with the same suite and curve names.
 
 ## Reloading the files
 
