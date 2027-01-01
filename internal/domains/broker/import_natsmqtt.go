@@ -50,10 +50,10 @@ func (r *ImportResult) skip(format string, args ...any) {
 }
 
 type nmqttSession struct {
-	ID    string                            `json:"id"`
-	Clean bool                              `json:"clean"`
-	Subs  map[string]byte                   `json:"subs"`
-	Cons  map[string]*nats.ConsumerConfig   `json:"cons"`
+	ID    string                          `json:"id"`
+	Clean bool                            `json:"clean"`
+	Subs  map[string]byte                 `json:"subs"`
+	Cons  map[string]*nats.ConsumerConfig `json:"cons"`
 }
 
 type nmqttQueued struct {

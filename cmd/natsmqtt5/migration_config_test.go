@@ -103,7 +103,7 @@ func TestMigrationTLS(t *testing.T) {
 	})
 	dns := newDNSName(t, old.mqtt)
 	dev := newDevice(t, "ssl://"+dns.addr(), "tls", func(o *mqtt.ClientOptions) {
-		o.SetTLSConfig(&tls.Config{RootCAs: pool,MinVersion: tls.VersionTLS12})
+		o.SetTLSConfig(&tls.Config{RootCAs: pool, MinVersion: tls.VersionTLS12})
 	}).mustDial()
 
 	logs := &syncBuffer{}
