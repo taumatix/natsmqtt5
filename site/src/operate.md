@@ -1,6 +1,6 @@
 ## The container image
 
-`ghcr.io/taumatix/natsmqtt5` is built for `linux/amd64` and `linux/arm64`. A release such as v1.6.0 is tagged `:v1.6.0`, `:1.6.0`, `:1.6` and `:latest`. The image is distroless: no shell, no package manager, and the broker runs as a non-root user.
+`ghcr.io/taumatix/natsmqtt5` is built for `linux/amd64` and `linux/arm64`. A release such as v1.7.0 is tagged `:v1.7.0`, `:1.7.0`, `:1.7` and `:latest`. The image is distroless: no shell, no package manager, and the broker runs as a non-root user.
 
 On SIGINT or SIGTERM the broker disconnects its clients with reason `0x8B` (Server shutting down) and logs `shut down cleanly`.
 

@@ -13,11 +13,9 @@ honestly be reconstructed now.
 
 ## [Unreleased]
 
-### Added
+## [1.7.0] - 2027-01-01
 
-- **TLS settings for old clients: `-tls-min-version`, `-tls-cipher-suites`, `-tls-allow-insecure-cipher-suites` and `-tls-curves`.** A device that only speaks TLS 1.0 or 1.1, RSA key exchange or 3DES can now be let in on the MQTT and WebSocket listeners. The defaults are unchanged, and the broker warns at start-up when the settings are weaker than them. Suite and curve names are the ones nats-server's `cipher_suites` and `curve_preferences` take. The settings apply to every client on the listeners. See "Old clients that cannot be updated" in the README.
-- **`-allow-dollar-topics '$app,$data'` (`NATSMQTT5_ALLOW_DOLLAR_TOPICS`): `$` topics with no subject prefix.** nats-server's MQTT support carries `$app/x` as the subject `$app.x`; with `-no-subject-prefix` natsmqtt5 refused every first level starting with `$`. The levels you list are accepted for publishes, Wills, subscriptions, retained and queued messages, and plain NATS publishes with an `Mqtt5-Qos` header. They skip `-restrict-dollar-topics`, and `#` and `+` subscriptions still do not match them. `$JS`, `$KV`, `$SYS`, `$MQTT`, `$retained`, `$queue`, `$ingest` and the other levels NATS or the broker use cannot be listed; the command refuses to start if one is, or if the flag is set with a subject prefix. `$share/g/sensors/#` was already accepted with no prefix, and a test now says so. A new page section, "Moving from nats-server's MQTT support", says what is and is not shared between the two: retained messages, sessions and queued messages are kept in different streams and do not carry over.
-- **`ghcr.io/taumatix/natsmqtt5:main`, built from the tip of `main`.** Every merge replaces it, and `:sha-<short>` keeps the commit it came from; `-version` reports `main-<commit sha>`. `:latest` and the version tags still move only with a release.
+TLS settings for clients that cannot be updated, no subject prefix as an option, and `$` topics you can list. Released ahead of the Monday train so that old devices can be let in now. Install: `go install github.com/taumatix/natsmqtt5/cmd/natsmqtt5@v1.7.0`, or run `ghcr.io/taumatix/natsmqtt5:v1.7.0`.
 
 ### Warning: the default subject prefix becomes empty in v1.10
 
@@ -25,6 +23,9 @@ Topic `sensors/temp` is the NATS subject `mqtt.sensors.temp` today, and `sensors
 
 ### Added
 
+- **TLS settings for old clients: `-tls-min-version`, `-tls-cipher-suites`, `-tls-allow-insecure-cipher-suites` and `-tls-curves`.** A device that only speaks TLS 1.0 or 1.1, RSA key exchange or 3DES can now be let in on the MQTT and WebSocket listeners. The defaults are unchanged, and the broker warns at start-up when the settings are weaker than them. Suite and curve names are the ones nats-server's `cipher_suites` and `curve_preferences` take. The settings apply to every client on the listeners. See "Old clients that cannot be updated" in the README.
+- **`-allow-dollar-topics '$app,$data'` (`NATSMQTT5_ALLOW_DOLLAR_TOPICS`): `$` topics with no subject prefix.** nats-server's MQTT support carries `$app/x` as the subject `$app.x`; with `-no-subject-prefix` natsmqtt5 refused every first level starting with `$`. The levels you list are accepted for publishes, Wills, subscriptions, retained and queued messages, and plain NATS publishes with an `Mqtt5-Qos` header. They skip `-restrict-dollar-topics`, and `#` and `+` subscriptions still do not match them. `$JS`, `$KV`, `$SYS`, `$MQTT`, `$retained`, `$queue`, `$ingest` and the other levels NATS or the broker use cannot be listed; the command refuses to start if one is, or if the flag is set with a subject prefix. `$share/g/sensors/#` was already accepted with no prefix, and a test now says so. A new page section, "Moving from nats-server's MQTT support", says what is and is not shared between the two: retained messages, sessions and queued messages are kept in different streams and do not carry over.
+- **`ghcr.io/taumatix/natsmqtt5:main`, built from the tip of `main`.** Every merge replaces it, and `:sha-<short>` keeps the commit it came from; `-version` reports `main-<commit sha>`. `:latest` and the version tags still move only with a release.
 - **No subject prefix: `-subject-prefix ""` or `-no-subject-prefix`.** Topic `a/b` is the subject `a.b`, so plain NATS clients and MQTT clients meet on the same names. An empty `NATSMQTT5_SUBJECT_PREFIX` counts as unset like any empty variable, so the environment says it with `NATSMQTT5_NO_SUBJECT_PREFIX=true`. Without a prefix a Topic Name or Filter whose first level starts with `$`, or is `_INBOX` or `_NATSMQTT5`, is refused, and NATS messages on such subjects are never delivered to MQTT clients. The liveness subject becomes `_NATSMQTT5.broker.<id>.ping`. Retained messages and queued messages stored under a prefix are not carried over (MIGRATION.md).
 
 ## [1.6.0] - 2026-12-31
@@ -1183,7 +1184,8 @@ mapping `nats-server` uses for its own MQTT support.
 [#13]: https://github.com/taumatix/natsmqtt5/pull/13
 [#19]: https://github.com/taumatix/natsmqtt5/pull/19
 [#24]: https://github.com/taumatix/natsmqtt5/pull/24
-[Unreleased]: https://github.com/taumatix/natsmqtt5/compare/v1.6.0...HEAD
+[Unreleased]: https://github.com/taumatix/natsmqtt5/compare/v1.7.0...HEAD
+[1.7.0]: https://github.com/taumatix/natsmqtt5/compare/v1.6.0...v1.7.0
 [1.6.0]: https://github.com/taumatix/natsmqtt5/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/taumatix/natsmqtt5/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/taumatix/natsmqtt5/compare/v1.3.0...v1.4.0
