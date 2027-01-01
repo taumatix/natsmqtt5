@@ -190,6 +190,7 @@ func (c *conn) negotiate(ctx context.Context, cp *packet.Connect) error {
 	}
 
 	identity, username := "", cp.Username
+	ownSessionsOnly := false
 	var finalAuthData []byte
 	if props.AuthenticationMethod != "" {
 		step, err := c.enhancedAuth(ctx, cp, props)
@@ -228,6 +229,7 @@ func (c *conn) negotiate(ctx context.Context, cp *packet.Connect) error {
 		}
 		if res != nil {
 			identity = res.Identity
+			c.revocation, ownSessionsOnly = res.Revocation, res.OwnSessionsOnly
 			if res.AssignClientID != "" {
 				clientID = res.AssignClientID
 				assigned = clientID
@@ -237,6 +239,11 @@ func (c *conn) negotiate(ctx context.Context, cp *packet.Connect) error {
 
 	if err := c.checkClientID(clientID); err != nil {
 		return err
+	}
+	if ownSessionsOnly {
+		if err := c.checkOwnSession(ctx, clientID, identity); err != nil {
+			return err
+		}
 	}
 	// Before the takeover, so a refused CONNECT cannot displace the live
 	// connection on the same Client Identifier.

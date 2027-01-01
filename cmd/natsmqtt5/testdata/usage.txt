@@ -1,6 +1,18 @@
 Usage of natsmqtt5:
+  -admin-client-ca string
+    	path to PEM CA certificates; an API caller presenting a certificate one of them signed needs no token. Not the -tls-client-ca; re-read on SIGHUP
+  -admin-listen string
+    	address to serve the client definition API on (for example :8443); it turns authentication on: only the files' users and defined clients can connect. Definitions are kept in JetStream; empty serves none
+  -admin-tls-cert string
+    	path to a PEM certificate chain for the admin API; required unless -admin-listen is a loopback address; re-read on SIGHUP
+  -admin-tls-key string
+    	path to the PEM private key for -admin-tls-cert
+  -admin-token-file string
+    	path to a file holding the API's bearer token (16 characters or more); read at each request
   -allow-dollar-topics string
     	comma-separated first levels starting with $ (such as $app,$data) that a broker with no subject prefix admits, as nats-server's MQTT support admits every $ topic; they are exempt from -restrict-dollar-topics, and # and + subscriptions still do not match them. NATS's own levels ($JS, $KV, $SYS, $MQTT, ...) and the broker's ($retained, $queue, $ingest) cannot be listed. Needs -no-subject-prefix
+  -auth-allow-undefined-certificates
+    	with -admin-listen, still accept a -tls-client-ca certificate that no client definition names; by default only a defined certificate client connects
   -auth-any-client-id
     	let an authenticated client use any Client Identifier; by default it must be the client's identity or start with the identity and a '-', since a session belongs to its identifier and another client that takes it over gets its subscriptions and queued messages
   -auth-password-file string

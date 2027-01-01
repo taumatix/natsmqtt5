@@ -4,6 +4,8 @@ natsmqtt5 is one program. Clients speak MQTT 5 to it, and it is a client of a NA
 
 ```
 cmd/natsmqtt5            flags, environment, TLS files, SIGHUP reload, signals; the passwords and client certificates (auth/credentials), the rules file (auth/rules)
+  ├─ adminapi            the HTTP API for client definitions (-admin-listen)
+  ├─ auth/clients        client definitions that change at run time, merged with the files; auth/clients/kvstore keeps the API's
   └─ broker              the protocol engine: connections, sessions, delivery
        ├─ queue          offline queue stream, shared-subscription consumers and members
        ├─ sessionstore   session records, compare-and-swap claims, dead-broker sessions
@@ -41,7 +43,10 @@ An arrow points from a package to one it uses. Nothing points back up.
 
 | Package | May import (of this module) |
 |---|---|
-| `cmd/natsmqtt5` | `broker`, `auth/credentials`, `auth/revocation`, `auth/rules` |
+| `cmd/natsmqtt5` | `broker`, `adminapi`, `auth/clients`, `auth/clients/kvstore`, `auth/credentials`, `auth/revocation`, `auth/rules` |
+| `adminapi` | `auth/clients`, `auth/clients/kvstore` |
+| `auth/clients` | `auth`, `auth/credentials`, `auth/rules`, `packet` |
+| `auth/clients/kvstore` | `auth/clients` |
 | `broker` | all of the below except `auth/scram`, `auth/credentials`, `auth/revocation` and `auth/rules` |
 | `queue` | `jsassets`, `natsmsg`, `topic` |
 | `retained` | `jsassets`, `natsmsg`, `packet`, `topic` |
@@ -76,8 +81,8 @@ are interfaces too, although no Go type names them:
 | `Mqtt5-*` headers | `natsmsg` |
 | Subjects: `<prefix>.>`, `$queue`, `$retained`, `$ingest`, `_NATSMQTT5.reauthorize.*` | `topic`, `queue`, `retained`, `broker/nats_ingest.go`, `broker/session_reauthorize.go` |
 | Liveness subjects and key encoding | `cluster` |
-| Stream, bucket and consumer names | `queue`, `retained`, `sessionstore`, `willstore` |
-| Stored JSON: session records and Will records | `sessionstore`, `willstore` (`wireformat_internal_test.go` in each) |
+| Stream, bucket and consumer names | `queue`, `retained`, `sessionstore`, `willstore`, `auth/clients/kvstore` (`<stream-prefix>_CLIENTS`) |
+| Stored JSON: session records, Will records and client definitions | `sessionstore`, `willstore` (`wireformat_internal_test.go` in each), `auth/clients` |
 
 A JSON field is stored if it is exported. A field that one package exports only so another can read it
 needs `json:"-"`.

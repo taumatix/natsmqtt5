@@ -21,7 +21,14 @@ const module = "github.com/taumatix/natsmqtt5/"
 // Tests are not held to it. A new package, or a new arrow, is a design change:
 // add it here and to the document in the same pull request.
 var allowedImports = map[string][]string{
-	"cmd/natsmqtt5": {"internal/domains/auth/credentials", "internal/domains/auth/revocation", "internal/domains/auth/rules", "internal/domains/broker"},
+	"cmd/natsmqtt5": {
+		"internal/domains/adminapi", "internal/domains/auth/clients", "internal/domains/auth/clients/kvstore",
+		"internal/domains/auth/credentials", "internal/domains/auth/revocation", "internal/domains/auth/rules", "internal/domains/broker",
+	},
+
+	"internal/domains/adminapi":     {"internal/domains/auth/clients", "internal/domains/auth/clients/kvstore"},
+	"internal/domains/auth/clients": {"internal/domains/auth", "internal/domains/auth/credentials", "internal/domains/auth/rules", "internal/domains/packet"},
+	"internal/domains/auth/clients/kvstore": {"internal/domains/auth/clients"},
 
 	"internal/domains/broker": {
 		"internal/domains/auth", "internal/domains/cluster", "internal/domains/natsmsg",

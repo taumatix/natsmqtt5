@@ -1,0 +1,79 @@
+package broker
+
+import (
+	"context"
+	"fmt"
+
+	"github.com/taumatix/natsmqtt5/internal/domains/packet"
+)
+
+// watchRevocation disconnects the client when its credential is withdrawn.
+func (c *conn) watchRevocation() {
+	select {
+	case <-c.done:
+	case <-c.revocation.Done():
+		c.logger.Warn("disconnecting a client whose credential was withdrawn")
+		// Before the socket goes: finish may already be running for a client that
+		// dropped on its own, and the Will must not go out either way.
+		_, _, lease := c.sess.takeWill(c)
+		c.broker.wills.Drop(lease)
+		c.shutdown(packet.NotAuthorized, "the client's credential was withdrawn")
+	}
+}
+
+// checkOwnSession refuses a CONNECT on a Client Identifier whose session, here
+// or in the store, belongs to another identity.
+func (c *conn) checkOwnSession(ctx context.Context, clientID, identity string) error {
+	var owner string
+	var held bool
+	if s := c.broker.peekSession(clientID); s != nil {
+		owner, _ = s.principal()
+		held = true
+	} else if c.broker.store != nil {
+		var err error
+		if owner, held, err = c.broker.store.PeekIdentity(ctx, clientID); err != nil {
+			c.refuse(packet.ImplementationSpecificError, "the session store is unavailable")
+			return fmt.Errorf("checking who owns the session %q: %w", clientID, err)
+		}
+	}
+	if held && owner != identity {
+		c.refuse(packet.ClientIdentifierNotValid, "the Client Identifier belongs to another client")
+		return fmt.Errorf("client identifier %q holds a session of another identity than %q", clientID, identity)
+	}
+	return nil
+}
+
+// RevokeIdentity withdraws what the broker holds for an identity that may not
+// keep it: Will Messages waiting out their delay, and with endSessions every
+// Session, in memory and in the session store. Open connections are closed by
+// their auth.Revocation, not here.
+func (b *Broker) RevokeIdentity(ctx context.Context, identity string, endSessions bool) error {
+	b.mu.Lock()
+	sessions := make([]*session, 0, len(b.sessions))
+	for _, s := range b.sessions {
+		sessions = append(sessions, s)
+	}
+	b.mu.Unlock()
+
+	for _, s := range sessions {
+		if id, _ := s.principal(); id != identity {
+			continue
+		}
+		b.wills.Drop(s.cancelWills())
+		if !endSessions {
+			continue
+		}
+		s.setExpiry(0)
+		if c := s.currentConn(); c != nil {
+			c.shutdown(packet.NotAuthorized, "the client's credential was withdrawn")
+		}
+		b.leaveGroups(s, s.discard())
+		b.releaseSession(s)
+	}
+	if endSessions && b.store != nil {
+		if err := b.store.DeleteIdentity(ctx, identity); err != nil {
+			return fmt.Errorf("discarding the stored sessions of %q: %w", identity, err)
+		}
+	}
+	return nil
+}

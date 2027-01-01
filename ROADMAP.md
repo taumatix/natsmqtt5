@@ -392,6 +392,20 @@ twice (QoS 1 allows both).
 
 # Operations (not conformance)
 
+## Client definitions at run time: what is left
+
+1. **A second store for the admin API. Blocked by:** a decision (which backend). The API keeps definitions in a
+   JetStream bucket and refuses to start without JetStream. `adminapi.Store` is the seam; `Watch`, now on
+   `kvstore.Store`, would have to move into the interface.
+2. **A killed broker's Will for a revoked client. Blocked by:** nothing. A broker that adopts a dead broker's
+   stored Will publishes it without asking whether the client has since been deleted or disabled.
+3. **Deleting a client while every broker is down leaves its session records. Blocked by:** nothing. Creating
+   the name again through the API discards them; other ways of bringing it back (the bucket restored from a
+   copy) do not. A generation number on the definition, stored in the record, would close it.
+4. **Password-file users stay connected when removed. Blocked by:** a decision. A defined client is disconnected;
+   a user taken out of `-auth-password-file` keeps its connection, as before. Making the file behave the same is a
+   change of behaviour.
+
 ## The program authenticates and authorizes clients, but cannot reload or check revocation
 
 **Done (2026-12-18):** `-auth-password-file` (bcrypt) and `-tls-client-ca` on one listener, with the Client

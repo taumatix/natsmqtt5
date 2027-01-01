@@ -74,6 +74,22 @@ identity ha-home
 
 `kill -HUP` re-reads the rules file along with the TLS files and the password file. A subscription or Will the new rules no longer grant is removed from connected sessions without closing the connection. A file that does not parse changes nothing. Identifier rules apply to the next CONNECT; a client that is connected keeps its identifier.
 
+## Managing clients while the broker runs
+
+Not in v1.6.0; it is on `main` and in `ghcr.io/taumatix/natsmqtt5:main`.
+
+`-admin-listen` serves an HTTP API that creates, changes and deletes password, certificate and anonymous clients, each with its own Client Identifiers and topic filters. Definitions are kept in JetStream, so every broker on the NATS server applies a change without a restart. Turning it on turns authentication on.
+
+```sh
+openssl rand -hex 24 > admin-token
+natsmqtt5 -nats nats://localhost:4222 -admin-listen 127.0.0.1:8090 -admin-token-file admin-token
+
+curl -H "Authorization: Bearer $(cat admin-token)" -X PUT localhost:8090/v1/clients/sensor-1 \
+  -d '{"password": {"value": "change-me"}, "publish": ["site/%u/#"]}'
+```
+
+The [README](https://github.com/taumatix/natsmqtt5#managing-clients-while-the-broker-runs) lists the fields, what each change does to connected clients, and what to protect in NATS.
+
 ## TLS
 
 ```sh

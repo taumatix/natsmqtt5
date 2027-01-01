@@ -100,6 +100,15 @@ func runContext(ctx context.Context, args []string, getenv func(string) string, 
 	if cfg.authRules != nil {
 		cfg.reloaders = append(cfg.reloaders, func() error { return cfg.reloadAuthRules(ctx, brk) })
 	}
+	if cfg.dynamic != nil {
+		stopClients, err := cfg.dynamic.start(ctx, brk, cfg.broker.Logger)
+		if err != nil {
+			return err
+		}
+		defer stopClients()
+		// After the files are re-read: a definition may now clash with a user of theirs.
+		cfg.reloaders = append(cfg.reloaders, func() error { cfg.dynamic.registry.Recompute(); return nil })
+	}
 	reloadOnSignal(ctx, cfg.reloaders, cfg.broker.Logger)
 	cfg.broker.Logger.Info("starting", "version", binaryVersion(), "listen", cfg.broker.Listen, "nats", cfg.broker.NATSURL)
 	if cfg.healthListen != "" {

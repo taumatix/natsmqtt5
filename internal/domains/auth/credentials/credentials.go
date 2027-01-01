@@ -161,6 +161,22 @@ func certIdentity(c *x509.Certificate) string {
 	return ""
 }
 
+// CertificateIdentity is the identity of the client certificate the handshake
+// verified. presented is false when the client sent none.
+func CertificateIdentity(st *tls.ConnectionState) (identity string, presented bool) {
+	c := verifiedClientCert(st)
+	if c == nil {
+		return "", false
+	}
+	return certIdentity(c), true
+}
+
+// HasUser reports whether name is a password user in force now.
+func (a *Authenticator) HasUser(name string) bool {
+	_, ok := a.users()[name]
+	return ok
+}
+
 func randomSuffix() string {
 	b := make([]byte, 8)
 	_, _ = rand.Read(b)

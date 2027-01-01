@@ -58,7 +58,7 @@
   </aside>
   <article class="content">
     <h1>Security</h1>
-    <nav class="toc" aria-label="On this page"><a href="#authenticating-clients">Authenticating clients</a><a href="#authorizing-clients">Authorizing clients</a><a href="#tls">TLS</a><a href="#reloading-the-files">Reloading the files</a><a href="#revoked-client-certificates">Revoked client certificates</a><a href="#nats-login-and-permissions">NATS login and permissions</a><a href="#who-else-can-read-and-write">Who else can read and write</a></nav>
+    <nav class="toc" aria-label="On this page"><a href="#authenticating-clients">Authenticating clients</a><a href="#authorizing-clients">Authorizing clients</a><a href="#managing-clients-while-the-broker-runs">Managing clients while the broker runs</a><a href="#tls">TLS</a><a href="#reloading-the-files">Reloading the files</a><a href="#revoked-client-certificates">Revoked client certificates</a><a href="#nats-login-and-permissions">NATS login and permissions</a><a href="#who-else-can-read-and-write">Who else can read and write</a></nav>
     <h2 id="authenticating-clients">Authenticating clients</h2>
 <p><strong>Without the flags below the broker accepts every client that can reach its listening ports.</strong> This applies to <code>-listen</code> and <code>-ws-listen</code>. The flags are new in v1.4.0; v1.3.0 and earlier cannot authenticate a client.</p>
 <p>One port can take passwords and client certificates together:</p>
@@ -118,6 +118,16 @@ identity *
   clientid   homeassistant-
 </code></pre>
 <p><code>kill -HUP</code> re-reads the rules file along with the TLS files and the password file. A subscription or Will the new rules no longer grant is removed from connected sessions without closing the connection. A file that does not parse changes nothing. Identifier rules apply to the next CONNECT; a client that is connected keeps its identifier.</p>
+<h2 id="managing-clients-while-the-broker-runs">Managing clients while the broker runs</h2>
+<p>Not in v1.6.0; it is on <code>main</code> and in <code>ghcr.io/taumatix/natsmqtt5:main</code>.</p>
+<p><code>-admin-listen</code> serves an HTTP API that creates, changes and deletes password, certificate and anonymous clients, each with its own Client Identifiers and topic filters. Definitions are kept in JetStream, so every broker on the NATS server applies a change without a restart. Turning it on turns authentication on.</p>
+<pre><code class="language-sh">openssl rand -hex 24 &gt; admin-token
+natsmqtt5 -nats nats://localhost:4222 -admin-listen 127.0.0.1:8090 -admin-token-file admin-token
+
+curl -H &quot;Authorization: Bearer $(cat admin-token)&quot; -X PUT localhost:8090/v1/clients/sensor-1 \
+  -d '{&quot;password&quot;: {&quot;value&quot;: &quot;change-me&quot;}, &quot;publish&quot;: [&quot;site/%u/#&quot;]}'
+</code></pre>
+<p>The <a href="https://github.com/taumatix/natsmqtt5#managing-clients-while-the-broker-runs">README</a> lists the fields, what each change does to connected clients, and what to protect in NATS.</p>
 <h2 id="tls">TLS</h2>
 <pre><code class="language-sh">natsmqtt5 -nats nats://localhost:4222 \
   -listen :8883 -ws-listen :8084 \

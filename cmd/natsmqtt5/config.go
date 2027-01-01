@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nats.go/jetstream"
+	"github.com/taumatix/natsmqtt5/internal/domains/auth/clients"
 	"github.com/taumatix/natsmqtt5/internal/domains/auth/credentials"
 	"github.com/taumatix/natsmqtt5/internal/domains/auth/revocation"
 	"github.com/taumatix/natsmqtt5/internal/domains/auth/rules"
@@ -40,6 +41,8 @@ type config struct {
 	live *liveFiles
 	// authRules is the parsed -auth-rules-file, nil without one; see reloadAuthRules.
 	authRules *rules.Rules
+	// dynamic is the client definitions that change at run time, nil without a source of them.
+	dynamic *dynamicClients
 }
 
 // parseConfig resolves the command line against the environment. An explicit
@@ -110,6 +113,14 @@ func parseConfig(args []string, getenv func(string) string, stderr io.Writer) (*
 		logLevel        = fs.String("log-level", "info", "debug, info, warn or error")
 		showVersion     = fs.Bool("version", false, "print the version and exit")
 	)
+
+	// The admin API for client definitions.
+	adminListen := fs.String("admin-listen", "", "address to serve the client definition API on (for example :8443); it turns authentication on: only the files' users and defined clients can connect. Definitions are kept in JetStream; empty serves none")
+	adminToken := fs.String("admin-token-file", "", "path to a file holding the API's bearer token (16 characters or more); read at each request")
+	adminCert := fs.String("admin-tls-cert", "", "path to a PEM certificate chain for the admin API; required unless -admin-listen is a loopback address; re-read on SIGHUP")
+	adminKey := fs.String("admin-tls-key", "", "path to the PEM private key for -admin-tls-cert")
+	adminClientCA := fs.String("admin-client-ca", "", "path to PEM CA certificates; an API caller presenting a certificate one of them signed needs no token. Not the -tls-client-ca; re-read on SIGHUP")
+	allowUndefined := fs.Bool("auth-allow-undefined-certificates", false, "with -admin-listen, still accept a -tls-client-ca certificate that no client definition names; by default only a defined certificate client connects")
 
 	// Revocation of client certificates.
 	tlsClientCRL := fs.String("tls-client-crl", "", "comma-separated paths of PEM or DER CRLs (needs -tls-client-ca); a client certificate listed in one is refused at the handshake, and so is one whose issuer has no CRL here. Each CRL must be signed by a CA in -tls-client-ca. Re-read on SIGHUP")
@@ -233,6 +244,30 @@ func parseConfig(args []string, getenv func(string) string, stderr io.Writer) (*
 		live.authn.ClientIDs = authRules
 	}
 
+	if err := checkAdmin(*adminListen, *adminToken, *adminCert, *adminKey, *adminClientCA, *tlsClientCA); err != nil {
+		return nil, err
+	}
+	var dynamic *dynamicClients
+	if *adminListen != "" {
+		static := clients.Static{Passwords: live.authn}
+		if authRules != nil {
+			static.Rules, static.ClientIDGrants = authRules, authRules.ClientIDGrants
+		}
+		dynamic = &dynamicClients{
+			registry:    clients.NewRegistry(static, *allowUndefined),
+			adminListen: *adminListen, tokenFile: *adminToken,
+			bucket: *streamPrefix + "_CLIENTS", storage: storageType, replicas: *replicas,
+		}
+		if *adminCert != "" {
+			dynamic.adminTLS = &liveFiles{certPath: *adminCert, keyPath: *adminKey, clientCAPath: *adminClientCA}
+			if err := dynamic.adminTLS.load(); err != nil {
+				return nil, fmt.Errorf("the admin listener: %w", err)
+			}
+		}
+	} else if *allowUndefined {
+		return nil, errors.New("-auth-allow-undefined-certificates needs -admin-listen")
+	}
+
 	var natsOpts []nats.Option
 	if *creds != "" {
 		natsOpts = append(natsOpts, nats.UserCredentials(*creds))
@@ -338,6 +373,14 @@ func parseConfig(args []string, getenv func(string) string, stderr io.Writer) (*
 	}
 	if authRules != nil {
 		cfg.broker.Authorizer = authRules
+	}
+	if dynamic != nil {
+		// The registry answers for the files as well as the definitions.
+		cfg.dynamic = dynamic
+		cfg.broker.Authenticator, cfg.broker.Authorizer = dynamic.registry, dynamic.registry
+		if dynamic.adminTLS != nil {
+			cfg.reloaders = append(cfg.reloaders, dynamic.adminTLS.load)
+		}
 	}
 	return cfg, nil
 }
