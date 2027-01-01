@@ -44,9 +44,11 @@ type Source struct {
 	secretsWanted  bool
 	secretsSynced  bool
 	resourcesReady bool
-	synced         chan struct{}
-	syncedOnce     sync.Once
-	ctx            context.Context
+	// started is set once a first set has been applied.
+	started    bool
+	synced     chan struct{}
+	syncedOnce sync.Once
+	ctx        context.Context
 }
 
 type secretKey struct {
@@ -82,6 +84,7 @@ type condition struct {
 type resource struct {
 	Metadata struct {
 		Name              string `json:"name"`
+		UID               string `json:"uid"`
 		Generation        int64  `json:"generation"`
 		CreationTimestamp string `json:"creationTimestamp"`
 	} `json:"metadata"`
@@ -168,9 +171,12 @@ type verdict struct {
 
 // publishLocked applies the definitions the resources and Secrets add up to.
 func (s *Source) publishLocked() {
-	if !s.resourcesReady || s.secretsWanted && !s.secretsSynced {
+	// Only the first set waits for the Secrets. Later, Secrets that cannot be
+	// read turn away the clients that name them and hold up nothing else.
+	if !s.resourcesReady || !s.started && s.secretsWanted && !s.secretsSynced {
 		return
 	}
+	s.started = true
 	// The oldest resource keeps an identity two of them claim.
 	names := make([]string, 0, len(s.resources))
 	for name := range s.resources {
@@ -214,10 +220,10 @@ func (s *Source) publishLocked() {
 func (s *Source) definitionLocked(name string, r resource) (c clients.Client, reason, message string) {
 	var sp spec
 	if err := json.Unmarshal(r.Spec, &sp); err != nil {
-		return clients.Client{Name: name, Disabled: true}, "Invalid", err.Error()
+		return clients.Client{Name: name, UID: r.Metadata.UID, Disabled: true}, "Invalid", err.Error()
 	}
 	c = clients.Client{
-		Name: cmp.Or(sp.Username, name), Disabled: sp.Disabled, Certificate: sp.Certificate,
+		Name: cmp.Or(sp.Username, name), UID: r.Metadata.UID, Disabled: sp.Disabled, Certificate: sp.Certificate,
 		Anonymous: sp.Anonymous, ClientIDs: sp.ClientIDs, Publish: sp.Publish, Subscribe: sp.Subscribe,
 	}
 	if p := sp.Password; p != nil {
@@ -257,6 +263,9 @@ func (s *Source) definitionLocked(name string, r resource) (c clients.Client, re
 }
 
 func (s *Source) secretLocked(ref secretKey) ([]byte, error) {
+	if !s.secretsSynced {
+		return nil, fmt.Errorf("the Secrets cannot be read yet; check the service account may list them")
+	}
 	data, ok := s.secrets[ref.Name]
 	if !ok {
 		return nil, fmt.Errorf("no Secret %q with the label %s=true", ref.Name, SecretLabel)

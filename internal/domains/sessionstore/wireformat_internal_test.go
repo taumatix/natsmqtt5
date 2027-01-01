@@ -28,7 +28,7 @@ func TestAStoredRecordHasExactlyItsFrozenKeys(t *testing.T) {
 		keys  []string
 	}{
 		"record": {&Record{}, []string{
-			"Version", "ClientID", "Owner", "Attached", "Identity", "Username", "Subscriptions",
+			"Version", "ClientID", "Owner", "Attached", "Identity", "Username", "Instance", "Subscriptions",
 			"ExpirySeconds", "ExpiryKnown", "Orphaned", "ExpiresAt", "AwayAt", "AwayFromSeq", "Delivered",
 			"DeliveredSince", "AwayLateSeq", "ReplayCursor", "ReplayHoles", "RestartCursor", "RestartBase",
 			"RestartHoles", "Inflight", "ReceivedQoS2", "Withdrawn", "Spill", "DeliveredSpill",

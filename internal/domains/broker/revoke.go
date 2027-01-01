@@ -21,26 +21,41 @@ func (c *conn) watchRevocation() {
 	}
 }
 
-// checkOwnSession refuses a CONNECT on a Client Identifier whose session, here
-// or in the store, belongs to another identity.
-func (c *conn) checkOwnSession(ctx context.Context, clientID, identity string) error {
-	var owner string
+// checkSessionOwner looks at the session held under clientID, here or in the
+// store. One of another identity refuses the CONNECT when ownOnly is set. With
+// an instance, one made by another incarnation is to be discarded.
+func (c *conn) checkSessionOwner(ctx context.Context, clientID, identity, instance string, ownOnly bool) (discard bool, err error) {
+	var owner, made string
 	var held bool
 	if s := c.broker.peekSession(clientID); s != nil {
 		owner, _ = s.principal()
-		held = true
+		made, held = s.definitionInstance(), true
 	} else if c.broker.store != nil {
-		var err error
-		if owner, held, err = c.broker.store.PeekIdentity(ctx, clientID); err != nil {
+		if owner, made, held, err = c.broker.store.PeekIdentity(ctx, clientID); err != nil {
 			c.refuse(packet.ImplementationSpecificError, "the session store is unavailable")
-			return fmt.Errorf("checking who owns the session %q: %w", clientID, err)
+			return false, fmt.Errorf("checking who owns the session %q: %w", clientID, err)
 		}
 	}
-	if held && owner != identity {
+	switch {
+	case !held:
+		return false, nil
+	case owner != identity && ownOnly:
 		c.refuse(packet.ClientIdentifierNotValid, "the Client Identifier belongs to another client")
-		return fmt.Errorf("client identifier %q holds a session of another identity than %q", clientID, identity)
+		return false, fmt.Errorf("client identifier %q holds a session of another identity than %q", clientID, identity)
 	}
-	return nil
+	return instance != "" && (owner != identity || made != instance), nil
+}
+
+func (s *session) setInstance(instance string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.instanceOfDefinition = instance
+}
+
+func (s *session) definitionInstance() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.instanceOfDefinition
 }
 
 // RevokeIdentity withdraws what the broker holds for an identity that may not

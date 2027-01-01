@@ -180,7 +180,9 @@ jobs:
       - name: Clients from MQTTClient resources
         env:
           SMOKE_PACKAGE: ./cmd/natsmqtt5
-        run: .github/scripts/smoke.sh TestTheCommandFollowsMQTTClientResources TestTheCommandTakesClientsFromKubernetesAlone
+        run: >-
+          .github/scripts/smoke.sh TestTheCommandFollowsMQTTClientResources TestTheCommandTakesClientsFromKubernetesAlone
+          TestUnreadableSecretsDoNotHoldUpOtherChanges TestARecreatedOrInvalidResourceInheritsNothing
 
   paho:
     # The Eclipse Paho MQTT 5 interoperability suite (conformance/PAHO.md) against the broker over a

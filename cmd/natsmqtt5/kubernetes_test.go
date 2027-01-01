@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/rsa"
+	"crypto/tls"
 	"crypto/x509"
 	"encoding/json"
 	"encoding/pem"
@@ -18,6 +19,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/eclipse/paho.golang/paho"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"golang.org/x/crypto/bcrypt"
@@ -250,6 +252,56 @@ func TestTheCommandFollowsMQTTClientResources(t *testing.T) {
 		m.define("from-api", passwordClient("pw", "#"))
 		m.accepted(login("from-api", "from-api", "pw"))
 	})
+}
+
+// A broker not allowed to read Secrets turns away the clients that name one,
+// and goes on applying everything else.
+func TestUnreadableSecretsDoNotHoldUpOtherChanges(t *testing.T) {
+	k := startKubernetes(t)
+	k.kubectl("", "delete", "rolebinding", "natsmqtt5-secrets", "-n", "default")
+	k.define("sensor", `{"password":{"hash":"`+hashOf(t, "pw")+`"}}`)
+	m := startManaged(t, startNATS(t), k.flags()...)
+	c := m.accepted(login("sensor", "sensor", "pw"))
+
+	k.define("meter", `{"password":{"secretRef":{"name":"meter-password","key":"password"}}}`)
+	k.ready("meter", "False/BadPassword")
+	k.kubectl("", "delete", "mqttclient", "sensor", "-n", "default")
+
+	c.disconnected(t)
+	m.refused(login("sensor", "sensor", "pw"), codeBadLogin)
+}
+
+// A resource deleted and created again while no broker was running is another
+// client, and an invalid certificate resource does not fall back to "undefined".
+func TestARecreatedOrInvalidResourceInheritsNothing(t *testing.T) {
+	k := startKubernetes(t)
+	dir := t.TempDir()
+	certPath, keyPath, pool := selfSigned(t, dir)
+	ca := newTestCA(t, dir, "devices")
+	device := ca.clientCert(t, "device-1")
+	spec := `{"password":{"hash":"` + hashOf(t, "pw") + `"}}`
+	k.define("sensor", spec)
+	k.define("device-1", `{"certificate":{},"publish":["a/#/b"]}`)
+	ns := startNATS(t)
+	args := append(k.flags(), "-tls-cert", certPath, "-tls-key", keyPath, "-tls-client-ca", ca.path, "-auth-allow-undefined-certificates")
+	first := startManaged(t, ns, args...)
+	connect := func(m *managed) *mqttClient {
+		c, err := dialTLS(t, m.mqtt, pool, &tls.Certificate{}, resume("sensor", "sensor", "pw"))
+		require.NoError(t, err, m.logs.String())
+		return c
+	}
+	c := connect(first)
+	c.subscribe(t, "site/cmd")
+	_, err := dialTLS(t, first.mqtt, pool, &device, login("device-1", "", ""))
+	require.Error(t, err, "an invalid definition turns its certificate away")
+	require.NoError(t, c.Disconnect(&paho.Disconnect{}))
+	first.stop()
+
+	k.kubectl("", "delete", "mqttclient", "sensor", "-n", "default")
+	k.define("sensor", spec)
+	second := startManaged(t, ns, args...)
+
+	assert.False(t, connect(second).ack.SessionPresent)
 }
 
 // hashOfExisting reads back the inline hash of a resource, so an edit can keep it.

@@ -4,8 +4,10 @@ package adminapi
 
 import (
 	"context"
+	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"io"
@@ -38,10 +40,7 @@ type Handler struct {
 	// TokenFile holds the bearer token, read at each request so that rotating
 	// it needs no signal. Empty accepts no token.
 	TokenFile string
-	// Created is told of a name that did not exist, so that nothing left from
-	// an earlier client of that name is inherited.
-	Created func(ctx context.Context, name string) error
-	Logger  *slog.Logger
+	Logger    *slog.Logger
 }
 
 // view is a definition as the API shows it: never with its hash.
@@ -199,6 +198,12 @@ func expected(w http.ResponseWriter, r *http.Request) (uint64, bool, bool) {
 	return rev, true, true
 }
 
+func newUID() string {
+	b := make([]byte, 16)
+	_, _ = rand.Read(b)
+	return hex.EncodeToString(b)
+}
+
 func etag(rev uint64) string { return `"` + strconv.FormatUint(rev, 10) + `"` }
 
 func (h *Handler) put(w http.ResponseWriter, r *http.Request) {
@@ -261,6 +266,10 @@ func (h *Handler) put(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	// The server's to set: a new client gets a new one, an update keeps it.
+	if c.UID = old.UID; rev == 0 || c.UID == "" {
+		c.UID = newUID()
+	}
 	if err := c.Validate(); err != nil {
 		fail(w, http.StatusBadRequest, err.Error())
 		return
@@ -268,12 +277,6 @@ func (h *Handler) put(w http.ResponseWriter, r *http.Request) {
 	if reason := h.Registry.Check(clients.API, c); reason != "" {
 		fail(w, http.StatusConflict, reason)
 		return
-	}
-	if rev == 0 && h.Created != nil {
-		if err := h.Created(r.Context(), name); err != nil {
-			h.unavailable(w, err)
-			return
-		}
 	}
 	next, err := h.Store.Put(r.Context(), c, rev)
 	if errors.Is(err, kvstore.ErrConflict) {

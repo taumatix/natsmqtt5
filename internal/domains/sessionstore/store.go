@@ -107,6 +107,9 @@ type Record struct {
 	Attached bool
 	Identity string
 	Username string
+	// Instance names the incarnation of Identity that made the session, "" when
+	// identities have none.
+	Instance string `json:",omitempty"`
 
 	Subscriptions []Subscription
 
@@ -455,13 +458,13 @@ func Open(ctx context.Context, js jetstream.JetStream, nc *nats.Conn, opts Confi
 // on, and whether the record was resumed rather than created — which is exactly
 // the Session Present flag of the CONNACK [MQTT-3.2.2-3].
 func (s *Store) Claim(ctx context.Context, clientID, identity, username string, cleanStart bool) (*Record, uint64, bool, error) {
-	return s.ClaimFor(ctx, clientID, identity, username, cleanStart, nil)
+	return s.ClaimFor(ctx, clientID, identity, username, "", cleanStart, nil)
 }
 
 // claimFor is claim for a CONNECT whose Session Expiry Interval is expiry, which
 // the claim's own write records: a broker killed before it writes again leaves
 // the interval its client asked for. A nil expiry records none.
-func (s *Store) ClaimFor(ctx context.Context, clientID, identity, username string, cleanStart bool, expiry *uint32) (*Record, uint64, bool, error) {
+func (s *Store) ClaimFor(ctx context.Context, clientID, identity, username, instance string, cleanStart bool, expiry *uint32) (*Record, uint64, bool, error) {
 	// A CONNECT waits on this, so it must fail rather than hang when JetStream
 	// does not answer: a client that is refused reconnects, one that is left
 	// waiting holds a connection open until its own patience runs out.
@@ -477,7 +480,7 @@ func (s *Store) ClaimFor(ctx context.Context, clientID, identity, username strin
 	for attempt := 0; attempt < claimAttempts; attempt++ {
 		entry, err := s.KV.Get(ctx, key)
 		if errors.Is(err, jetstream.ErrKeyNotFound) {
-			rec, rev, err := s.createFresh(ctx, key, clientID, identity, username, expiry)
+			rec, rev, err := s.createFresh(ctx, key, clientID, identity, username, instance, expiry)
 			if errors.Is(err, jetstream.ErrKeyExists) {
 				lastErr = err
 				continue
@@ -520,7 +523,7 @@ func (s *Store) ClaimFor(ctx context.Context, clientID, identity, username strin
 				continue
 			}
 			s.deleteOwnerBlobs(ctx, clientID)
-			rec, rev, err := s.createFresh(ctx, key, clientID, identity, username, expiry)
+			rec, rev, err := s.createFresh(ctx, key, clientID, identity, username, instance, expiry)
 			if errors.Is(err, jetstream.ErrKeyExists) {
 				lastErr = err
 				continue
@@ -538,7 +541,7 @@ func (s *Store) ClaimFor(ctx context.Context, clientID, identity, username strin
 		rec.Attached = true
 		rec.Orphaned = false
 		rec.setExpiry(expiry)
-		rec.Identity, rec.Username = identity, username
+		rec.Identity, rec.Username, rec.Instance = identity, username, instance
 		rec.ExpiresAt = time.Time{}
 		// What the last connection left is what this one resumes from, and it
 		// stays in the record: a connection checkpoints its position as it
@@ -610,7 +613,7 @@ func (r *Record) setExpiry(expiry *uint32) {
 	}
 }
 
-func (s *Store) createFresh(ctx context.Context, key, clientID, identity, username string, expiry *uint32) (*Record, uint64, error) {
+func (s *Store) createFresh(ctx context.Context, key, clientID, identity, username, instance string, expiry *uint32) (*Record, uint64, error) {
 	rec := &Record{
 		Version:  SessionRecordVersion,
 		ClientID: clientID,
@@ -618,6 +621,7 @@ func (s *Store) createFresh(ctx context.Context, key, clientID, identity, userna
 		Attached: true,
 		Identity: identity,
 		Username: username,
+		Instance: instance,
 		// Nothing was published for this session before it existed, so a broker
 		// killed straight away leaves a successor that replays from here.
 		AwayAt: time.Now(),

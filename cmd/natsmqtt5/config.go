@@ -285,7 +285,7 @@ func parseConfig(args []string, getenv func(string) string, stderr io.Writer) (*
 		dynamic = &dynamicClients{
 			registry:    clients.NewRegistry(static, *allowUndefined),
 			kubernetes:  kubeSource,
-			adminListen: *adminListen, tokenFile: *adminToken,
+			adminListen: *adminListen, tokenFile: *adminToken, mqttClientCA: *tlsClientCA,
 			bucket: *streamPrefix + "_CLIENTS", storage: storageType, replicas: *replicas,
 		}
 		if *adminCert != "" {
@@ -409,7 +409,7 @@ func parseConfig(args []string, getenv func(string) string, stderr io.Writer) (*
 		cfg.dynamic = dynamic
 		cfg.broker.Authenticator, cfg.broker.Authorizer = dynamic.registry, dynamic.registry
 		if dynamic.adminTLS != nil {
-			cfg.reloaders = append(cfg.reloaders, dynamic.adminTLS.load)
+			cfg.reloaders = append(cfg.reloaders, dynamic.reloadAdminTLS)
 		}
 	}
 	return cfg, nil

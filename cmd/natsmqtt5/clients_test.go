@@ -271,6 +271,26 @@ func TestAnonymousClientsAreAnOptInDefinition(t *testing.T) {
 	m.refused(login("whatever-1234", "", ""), codeNotAuthorized)
 }
 
+// Defining a certificate identity that got in without a definition applies to
+// its open connections, on every broker.
+func TestDefiningAConnectedUndefinedCertificateApplies(t *testing.T) {
+	dir := t.TempDir()
+	certPath, keyPath, pool := selfSigned(t, dir)
+	ca := newTestCA(t, dir, "devices")
+	device := ca.clientCert(t, "device-1")
+	ns := startNATS(t)
+	args := []string{"-tls-cert", certPath, "-tls-key", keyPath, "-tls-client-ca", ca.path, "-auth-allow-undefined-certificates"}
+	first, second := startManaged(t, ns, args...), startManaged(t, ns, args...)
+	c, err := dialTLS(t, second.mqtt, pool, &device, login("device-1", "", ""))
+	require.NoError(t, err, second.logs.String())
+
+	first.define("device-1", `{"certificate":{},"disabled":true}`)
+
+	c.disconnected(t)
+	_, err = dialTLS(t, second.mqtt, pool, &device, login("device-1", "", ""))
+	require.Error(t, err)
+}
+
 // A client that may use any identifier does not get at a session somebody else
 // left behind, even one whose owner the broker cannot list.
 func TestAnyClientIDDoesNotReachAnotherIdentitysSession(t *testing.T) {

@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"crypto/x509"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -31,6 +32,8 @@ type dynamicClients struct {
 	adminListen string
 	adminTLS    *liveFiles
 	tokenFile   string
+	// mqttClientCA is -tls-client-ca, which the admin CA must stay apart from.
+	mqttClientCA string
 
 	bucket   string
 	storage  jetstream.StorageType
@@ -69,8 +72,8 @@ func checkAdmin(listen, tokenFile, cert, key, clientCA, mqttClientCA string) err
 	return nil
 }
 
-// distinctCAs refuses one CA for both roles: every MQTT client certificate it
-// signed would administer the broker.
+// distinctCAs refuses one CA for both roles, or an admin CA that signed an MQTT
+// one: every MQTT client certificate would administer the broker.
 func distinctCAs(admin, mqtt string) error {
 	_, a, err := credentials.LoadClientCAs(admin)
 	if err != nil {
@@ -81,7 +84,9 @@ func distinctCAs(admin, mqtt string) error {
 		return fmt.Errorf("-tls-client-ca: %w", err)
 	}
 	for _, cert := range a {
-		if slices.ContainsFunc(m, cert.Equal) {
+		if slices.ContainsFunc(m, func(other *x509.Certificate) bool {
+			return cert.Equal(other) || other.CheckSignatureFrom(cert) == nil
+		}) {
 			return errors.New("-admin-client-ca and -tls-client-ca share a CA, so every MQTT client certificate would administer the broker; use a CA of its own")
 		}
 	}
@@ -98,6 +103,17 @@ func loopback(address string) bool {
 	}
 	ip := net.ParseIP(host)
 	return ip != nil && ip.IsLoopback()
+}
+
+// reloadAdminTLS re-reads the admin listener's files, unless the CAs on disk no
+// longer keep the two roles apart.
+func (d *dynamicClients) reloadAdminTLS() error {
+	if d.adminTLS.clientCAPath != "" && d.mqttClientCA != "" {
+		if err := distinctCAs(d.adminTLS.clientCAPath, d.mqttClientCA); err != nil {
+			return err
+		}
+	}
+	return d.adminTLS.load()
 }
 
 // start loads the definitions, keeps them current and serves the admin API. It
@@ -152,12 +168,7 @@ func (d *dynamicClients) start(ctx context.Context, brk *broker.Broker, logger *
 		return nil, err
 	}
 
-	api := &adminapi.Handler{
-		Store: store, Registry: d.registry, TokenFile: d.tokenFile, Logger: logger,
-		// A client of the same name that was deleted while this broker or
-		// another was down may have left sessions behind.
-		Created: func(ctx context.Context, name string) error { return brk.RevokeIdentity(ctx, name, true) },
-	}
+	api := &adminapi.Handler{Store: store, Registry: d.registry, TokenFile: d.tokenFile, Logger: logger}
 	stopAPI, err := d.serve(api.Routes(), logger)
 	if err != nil {
 		return nil, err

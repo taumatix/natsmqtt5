@@ -34,6 +34,9 @@ type Client struct {
 	// Name is the identity. A password client sends it as the User Name; a
 	// certificate client's Common Name (else first DNS name) equals it.
 	Name string `json:"name"`
+	// UID names this incarnation of the definition: a client deleted and
+	// created again has another, and inherits no session. The source sets it.
+	UID string `json:"uid,omitempty"`
 	// Disabled refuses the client without deleting its sessions.
 	Disabled bool `json:"disabled,omitempty"`
 

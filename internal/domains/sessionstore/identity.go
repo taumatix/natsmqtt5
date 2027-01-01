@@ -10,23 +10,24 @@ import (
 	"github.com/taumatix/natsmqtt5/internal/domains/cluster"
 )
 
-// PeekIdentity is the identity a stored, resumable session belongs to. found is
-// false when there is none; an error means it could not be told.
-func (s *Store) PeekIdentity(ctx context.Context, clientID string) (identity string, found bool, err error) {
+// PeekIdentity is the identity a stored, resumable session belongs to, and the
+// instance of its definition. found is false when there is none; an error means
+// it could not be told.
+func (s *Store) PeekIdentity(ctx context.Context, clientID string) (identity, instance string, found bool, err error) {
 	ctx, cancel := context.WithTimeout(ctx, OpTimeout)
 	defer cancel()
 	entry, err := s.KV.Get(ctx, cluster.Key(clientID))
 	if errors.Is(err, jetstream.ErrKeyNotFound) {
-		return "", false, nil
+		return "", "", false, nil
 	}
 	if err != nil {
-		return "", false, err
+		return "", "", false, err
 	}
 	rec, err := DecodeRecord(entry.Value())
 	if err != nil || !rec.Resumable(time.Now()) {
-		return "", false, nil
+		return "", "", false, nil
 	}
-	return rec.Identity, true, nil
+	return rec.Identity, rec.Instance, true, nil
 }
 
 // DeleteIdentity deletes the record of every session that belongs to identity,

@@ -326,7 +326,8 @@ What a change does to connected clients:
 
 - The API needs `-admin-token-file` (re-read at each request) or `-admin-client-ca`. Without `-admin-tls-cert` it listens on loopback only. `-admin-client-ca` must not share a CA with `-tls-client-ca`.
 - The password file and rules file keep working. Their users are not in the API, and a definition cannot take their names or Client Identifiers.
-- With the API on, a `-tls-client-ca` certificate connects only if a definition names it. `-auth-allow-undefined-certificates` accepts the others as before.
+- With the API or [Kubernetes resources](#clients-as-kubernetes-resources) on, a `-tls-client-ca` certificate connects only if a definition names it. `-auth-allow-undefined-certificates` accepts the others as before, including one whose definition was deleted: block a certificate with `disabled` or a CRL.
+- A session belongs to the definition that made it. A client deleted and created again, or moved from the password file to the API, starts a new session.
 - A client with `clientIds.any` can only resume a session it created.
 - `-auth-any-client-id` applies to password-file and undefined-certificate clients, which can then use a defined client's identifiers.
 - Anyone who can publish to `$KV.MQTT5_CLIENTS.>` in NATS can define clients. Allow it to the brokers' user only.

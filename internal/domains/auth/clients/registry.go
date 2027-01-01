@@ -97,6 +97,12 @@ type Registry struct {
 	// removed names stay denied until defined again, whatever the static
 	// fallback would say about an identity it does not know.
 	removed map[string]bool
+	// held names are still written in a source but not in force: their sessions
+	// are kept until the definition is mended or deleted.
+	held map[string]bool
+	// undefined are the certificate identities accepted without a definition,
+	// so that one arriving can close their connections.
+	undefined map[string]*auth.Revocation
 }
 
 // NewRegistry returns an empty registry: until a definition arrives, only the
@@ -105,6 +111,7 @@ func NewRegistry(static Static, allowUndefinedCertificates bool) *Registry {
 	r := &Registry{
 		static: static, allowUndefinedCertificates: allowUndefinedCertificates,
 		active: map[string]*entry{}, removed: map[string]bool{},
+		held: map[string]bool{}, undefined: map[string]*auth.Revocation{},
 	}
 	for s := range r.defs {
 		r.defs[s], r.rejected[s] = map[string]Client{}, map[string]string{}
@@ -186,11 +193,19 @@ func (r *Registry) rebuildLocked() (Change, []revoking) {
 			// turned away and keeps its session until somebody fixes it.
 			change.Revoked = append(change.Revoked, name)
 			revoke = append(revoke, revoking{old.revocation, false})
-			r.removed[name] = true
+			r.held[name] = true
 		case !kept:
 			change.Removed = append(change.Removed, name)
 			revoke = append(revoke, revoking{old.revocation, true})
-			r.removed[name] = true
+			// A certificate that may connect undefined does so again, on this
+			// broker as on one that never saw the definition.
+			if !r.allowUndefinedCertificates || old.client.Certificate == nil {
+				r.removed[name] = true
+			}
+		case old.client.UID != now.client.UID:
+			// Deleted and created again between two looks at the source.
+			change.Removed = append(change.Removed, name)
+			revoke = append(revoke, revoking{old.revocation, true})
 		case !old.client.sameCredential(&now.client):
 			change.Revoked = append(change.Revoked, name)
 			revoke = append(revoke, revoking{old.revocation, false})
@@ -204,6 +219,21 @@ func (r *Registry) rebuildLocked() (Change, []revoking) {
 			e.revocation = auth.NewRevocation()
 		}
 		delete(r.removed, name)
+		delete(r.held, name)
+	}
+	for name := range r.held {
+		if !r.definedLocked(name) {
+			delete(r.held, name)
+			change.Removed = append(change.Removed, name)
+		}
+	}
+	// A name that is now written somewhere is no longer an undefined one.
+	for name, revocation := range r.undefined {
+		if r.definedLocked(name) {
+			delete(r.undefined, name)
+			change.Revoked = append(change.Revoked, name)
+			revoke = append(revoke, revoking{revocation, false})
+		}
 	}
 	r.active = next
 	slices.Sort(change.Removed)
@@ -321,8 +351,12 @@ func (r *Registry) byPassword(ctx context.Context, req *auth.AuthRequest) (*auth
 		return r.byStatic(ctx, req)
 	}
 	e := r.lookup(req.Username)
-	if e == nil || e.client.Password == nil {
+	// A digest is compared in no time, so it pays what a hash or an unknown
+	// user costs: response time would otherwise name the users.
+	if e == nil || e.client.Password == nil || len(e.client.Password.SHA256) > 0 {
 		_ = bcrypt.CompareHashAndPassword(dummyHash, req.Password)
+	}
+	if e == nil || e.client.Password == nil {
 		return nil, refused
 	}
 	if !e.client.Password.matches(req.Password) || e.client.Disabled {
@@ -347,13 +381,34 @@ func (r *Registry) byCertificate(ctx context.Context, req *auth.AuthRequest, nam
 		}
 		return r.accept(e, req.ClientID)
 	}
-	r.mu.RLock()
-	removed := r.removed[name]
-	r.mu.RUnlock()
-	if removed || !r.allowUndefinedCertificates || r.static.Passwords == nil {
+	if !r.allowUndefinedCertificates || r.static.Passwords == nil {
 		return nil, refused
 	}
-	return r.byStatic(ctx, req)
+	revocation := r.undefinedRevocation(name)
+	if revocation == nil {
+		return nil, refused
+	}
+	res, err := r.byStatic(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+	res.Revocation, res.OwnSessionsOnly = revocation, true
+	return res, nil
+}
+
+// undefinedRevocation is the handle of a certificate identity nothing defines,
+// nil when one does or did. One lock for the check and the handle, so that a
+// definition arriving meanwhile closes the connection.
+func (r *Registry) undefinedRevocation(name string) *auth.Revocation {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.removed[name] || r.definedLocked(name) {
+		return nil
+	}
+	if r.undefined[name] == nil {
+		r.undefined[name] = auth.NewRevocation()
+	}
+	return r.undefined[name]
 }
 
 // byStatic asks the static authenticator, and then refuses an identifier a
@@ -377,7 +432,7 @@ func (r *Registry) byStatic(ctx context.Context, req *auth.AuthRequest) (*auth.A
 // accept applies the definition's Client Identifiers to an authenticated CONNECT.
 func (r *Registry) accept(e *entry, clientID string) (*auth.AuthResult, error) {
 	c := &e.client
-	res := &auth.AuthResult{Identity: c.Name, Revocation: e.revocation}
+	res := &auth.AuthResult{Identity: c.Name, Revocation: e.revocation, Instance: c.UID}
 	prefixes, _ := c.idGrants()
 	switch {
 	case clientID == "":
@@ -429,7 +484,7 @@ func (r *Registry) ownedByAnother(name, clientID string) bool {
 func (r *Registry) Authorize(ctx context.Context, req *auth.AuthzRequest) error {
 	denied := fmt.Errorf("clients: %s %q not granted to %q", req.Action, req.Topic, req.Identity)
 	r.mu.RLock()
-	e, removed := r.active[req.Identity], r.removed[req.Identity]
+	e, removed := r.active[req.Identity], r.removed[req.Identity] || r.definedLocked(req.Identity)
 	r.mu.RUnlock()
 	static := r.static.Passwords != nil && r.static.Passwords.HasUser(req.Identity)
 	switch {

@@ -399,9 +399,9 @@ twice (QoS 1 allows both).
    `kvstore.Store`, would have to move into the interface.
 2. **A killed broker's Will for a revoked client. Blocked by:** nothing. A broker that adopts a dead broker's
    stored Will publishes it without asking whether the client has since been deleted or disabled.
-3. **Deleting a client while every broker is down leaves its session records. Blocked by:** nothing. Creating
-   the name again through the API discards them; other ways of bringing it back (the bucket restored from a
-   copy) do not. A generation number on the definition, stored in the record, would close it.
+3. **`clientIds.any` and a session appearing during a CONNECT. Blocked by:** nothing. The owner of the session
+   under an identifier is checked before the claim, not inside it, so one created in the milliseconds between is
+   resumed. `sessionstore.ClaimFor` could refuse a resumable record of another identity.
 4. **`MQTTClient` resources from one namespace only. Blocked by:** real deployments. Watching several, or a
    label selector so that two brokers of one namespace take different clients, is not there. The informer reads
    the API server's CA once, at start.

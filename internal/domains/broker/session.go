@@ -39,7 +39,10 @@ type session struct {
 	// session that has no backlog, which is every one in a unit test.
 	holds    holdSink
 	identity string
-	username string
+	// instanceOfDefinition is auth.AuthResult.Instance of the connection that
+	// last served the session.
+	instanceOfDefinition string
+	username             string
 
 	// persistMu serialises writes of the durable record, so two changes cannot
 	// present their revisions to JetStream out of order. It is always taken
