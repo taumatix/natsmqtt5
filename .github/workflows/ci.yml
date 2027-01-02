@@ -121,7 +121,7 @@ jobs:
       - name: Replay to a reader slower than thirty seconds
         env:
           NATSMQTT5_SLOW_TESTS: '1'
-        run: .github/scripts/smoke.sh TestAReplayToASlowReaderIsNotCutOffAfterThirtySeconds
+        run: .github/scripts/smoke.sh TestAReplayToASlowReaderIsNotCutOffAfterThirtySeconds TestCatchUpRetriesAfterSlowProgress
 
       - name: A killed broker's held shared message
         env:

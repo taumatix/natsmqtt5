@@ -155,7 +155,7 @@ func (c *conn) catchUp() error {
 		delivered := c.sess.deliveredIDs()
 		ctx, cancel := c.streamContext()
 		var deliverErr error
-		_, err := q.ReplaySeq(ctx, from, replayRead(q, c.sess.subscriptions()), func(msg *nats.Msg) {
+		handle := func(msg *nats.Msg) {
 			if deliverErr != nil || c.isClosed() {
 				return
 			}
@@ -169,6 +169,18 @@ func (c *conn) catchUp() error {
 			if deliverErr == nil && !c.isClosed() {
 				c.streamNext.Store(seq + 1)
 			}
+		}
+		// The NATS connection can be healthy again before the stream or
+		// consumer is ready. Retry from the first unhandled sequence, keeping
+		// live copies behind this round. A new disconnect still hands the
+		// position back to the reconnect watcher via retryAfterDrop.
+		stop := func() bool {
+			return deliverErr != nil || !c.broker.opts.ReconnectCatchUp ||
+				!c.broker.nc.IsConnected() || c.natsReconnects() != reconnects
+		}
+		filters := replayRead(q, c.sess.subscriptions())
+		_, err := c.readWithProgress(ctx, stop, c.streamNext.Load, func() (uint64, error) {
+			return q.ReplaySeq(ctx, c.streamNext.Load(), filters, handle)
 		})
 		cancel()
 		if deliverErr != nil {

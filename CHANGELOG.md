@@ -32,6 +32,10 @@ honestly be reconstructed now.
 - **`-nats-mqtt-coexist` (`NATSMQTT5_NATS_MQTT_COEXIST`): move from nats-server's MQTT one client at a time, with both running.** Messages and retained messages cross between the two at their QoS, and a client's session, unacknowledged messages and unfinished QoS 2 publishes move when it first connects to natsmqtt5. It writes into nats-server's `$MQTT` streams, so a client that goes back starts a new session there. A nats-server client's QoS 0 subscription gets another nats-server client's QoS 1 or 2 publish twice until the publisher moves. [The steps](https://natsmqtt5.taumatix.dev/migrate/#move-without-an-outage).
 - **`-import-nats-mqtt` (`NATSMQTT5_IMPORT_NATS_MQTT`): move from nats-server's built-in MQTT without changing clients.** Run once after removing the `mqtt {}` block, it copies retained messages, the sessions of Clean Session 0 clients with their subscriptions, and the QoS 1 and 2 messages they have not acknowledged, then exits. A QoS 2 publish caught between PUBREC and PUBREL is delivered once. It only reads nats-server's streams. It needs `-persistent-sessions` and `-max-session-expiry`. [Migrate from nats-server](https://natsmqtt5.taumatix.dev/migrate/) has the steps, the flags that match each nats-server setting, and what cannot move.
 
+### Fixed
+
+- With `-reconnect-catch-up`, a failed queue fetch after NATS reconnects now retries from the first unhandled sequence before giving up the MQTT connection. The retry window starts on failure and resets when the reader advances.
+
 ## [1.7.0] - 2027-01-01
 
 TLS settings for clients that cannot be updated, no subject prefix as an option, and `$` topics you can list. Released ahead of the Monday train so that old devices can be let in now. Install: `go install github.com/taumatix/natsmqtt5/cmd/natsmqtt5@v1.7.0`, or run `ghcr.io/taumatix/natsmqtt5:v1.7.0`.
